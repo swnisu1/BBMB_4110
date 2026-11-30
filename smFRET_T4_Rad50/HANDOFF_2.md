@@ -115,6 +115,18 @@ Day effects are real in these data. The same condition on different days gives h
 
 Every 0325 condition (12–26%) sits above every condition on the other days. Check whether the acceptor-background offset from Task A differs by day, since that would be one cause.
 
+**Author decision: restructure the comparative analysis around days that allow comparisons.**
+
+| Role | Data | Purpose |
+|---|---|---|
+| **Primary comparative dataset** | Days 0227, 0228 and 0313: 26 recordings, about 9,700 long interactions and 50,700 short calls. Five conditions (MR on ds, 25-bp, ss and hairpin DNA; Rad50 alone on dsDNA), each on 2 days with 5–6 recordings. | All condition comparisons (Mre11 and substrate), with day as a block. |
+| **Single-day perturbation set** | Day 0325: ATP, Mn²⁺ and subunit perturbations, plus the channel 5 standard once it is processed. | Within-day comparisons only, labeled as single-day. |
+| **Descriptive / supplementary** | All 38 recordings pooled. | Pooled trends (short-event enrichment, paths), each shown by day. |
+
+Fix this split **before looking at any condition results**, and state it in Methods as a design-based choice (connected days versus a disconnected day), not an outcome-based one. Do not drop or add recordings or days on the basis of what they show.
+
+Keep in mind that many events do not mean many replicates. For condition comparisons, the replicates are recordings (5–6 per condition) nested in days (2 per condition). Report recording-level estimates and judge differences against the day-to-day spread of the same condition.
+
 1. **Process the March 25 channel 5 standard export** with the original R pipeline, using the same parameters as the rest of the dataset. This gives 0325 a same-day standard and connects it to the rest of the design. Record exactly how it was processed.
 2. **Block analysis on the connected days.** Fit a recording-level model: metric ~ condition + day (fixed effects), or day as a random intercept if it is stable.
    - Metrics:
