@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NADPH Binding from Plate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f3f5f8; --panel: #ffffff; --fg: #1b2330; --muted: #5d6b7e; --line: #d9dfe8;
+  --accent: #3347c9; --accent-soft: #e6e9fb; --grid: #e6eaf0; --warn: #a14a00; --warn-bg: #fdf0e3;
+  --c1: #3347c9; --c2: #c8640a; --c3: #1b8a5a; --c4: #b23a8a; --c5: #0a8fa6; --c6: #7a6a1a;
+  --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161f; --panel: #1a212d; --fg: #e4e9f1; --muted: #98a5b8; --line: #2e3949;
+    --accent: #8d9bff; --accent-soft: #252d52; --grid: #262f3d; --warn: #f0b070; --warn-bg: #3a2a18;
+    --c1: #8d9bff; --c2: #f0a04b; --c3: #4fc58f; --c4: #e07fc0; --c5: #4cc3d9; --c6: #d6c35a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161f; --panel: #1a212d; --fg: #e4e9f1; --muted: #98a5b8; --line: #2e3949;
+  --accent: #8d9bff; --accent-soft: #252d52; --grid: #262f3d; --warn: #f0b070; --warn-bg: #3a2a18;
+  --c1: #8d9bff; --c2: #f0a04b; --c3: #4fc58f; --c4: #e07fc0; --c5: #4cc3d9; --c6: #d6c35a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 14px; line-height: 1.45; padding: 20px 16px 32px; }
+.wrap { max-width: 1180px; margin: 0 auto; }
+header { margin-bottom: 16px; }
+h1 { font-size: 22px; font-weight: 600; margin: 0 0 2px; }
+header p { margin: 0; color: var(--muted); max-width: 78ch; }
+a { color: var(--accent); }
+.grid { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.controls, .main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h2 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 10px; }
+.hint { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
+.field { display: grid; grid-template-columns: 1fr 120px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.field label { font-size: 13px; }
+.field input, textarea { font: inherit; font-family: var(--mono); font-size: 12.5px; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); min-width: 0; width: 100%; }
+textarea { height: 110px; resize: vertical; white-space: pre; margin-top: 8px; }
+.btn { font: inherit; font-weight: 500; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.drop { display: block; border: 1.5px dashed var(--line); border-radius: 8px; padding: 14px; text-align: center; cursor: pointer; }
+.drop span { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+details { margin-top: 10px; }
+summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+.crv { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; margin-bottom: 6px; }
+.crv i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.crv .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
+.crv .n { font-size: 11.5px; color: var(--muted); font-family: var(--mono); }
+.crv .x { font: inherit; font-size: 16px; line-height: 1; border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 0 4px; }
+.crv .x:hover { color: var(--warn); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.card .k { font-size: 12px; color: var(--muted); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .v { font-family: var(--mono); font-size: 17px; font-weight: 500; margin-top: 2px; overflow-wrap: anywhere; }
+.card .s { font-size: 11.5px; color: var(--muted); font-family: var(--mono); }
+.msgs { display: flex; flex-direction: column; gap: 8px; }
+.msg { margin: 0; padding: 9px 12px; border-radius: 6px; background: var(--accent-soft); font-size: 13.5px; }
+.msg.warn { background: var(--warn-bg); color: var(--warn); }
+svg { display: block; width: 100%; height: auto; }
+.plothead { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.plothead h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.seg { display: inline-grid; grid-auto-flow: column; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12.5px; padding: 4px 10px; background: transparent; color: var(--fg); border: 0; border-right: 1px solid var(--line); cursor: pointer; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th, td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; font-family: var(--mono); }
+th { font-family: var(--font); font-weight: 600; color: var(--muted); font-size: 11.5px; }
+th:first-child, td:first-child { text-align: left; font-family: var(--font); }
+.eq { font-family: var(--mono); font-size: 12.5px; overflow-x: auto; white-space: pre; margin: 0 0 8px; }
+.notes p { margin: 0 0 8px; max-width: 78ch; }
+</style>
+
+<style>
+.lay { display: grid; grid-template-columns: 26px 1fr 1fr; gap: 6px 8px; align-items: center; }
+.lay b { font-family: var(--mono); font-size: 12.5px; }
+.lay select, .lay input, .cols input, .pl select { font: inherit; font-size: 12.5px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); min-width: 0; width: 100%; }
+.lay input:disabled { opacity: 0.35; }
+.cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.cols label { font-size: 11.5px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
+.cols input { font-family: var(--mono); }
+.pl { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; }
+.pl .head { display: flex; align-items: center; gap: 8px; }
+.pl .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
+.pl .x { font: inherit; font-size: 16px; line-height: 1; border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 0 4px; }
+.pl .x:hover { color: var(--warn); }
+.pl select { margin-top: 6px; }
+td.bad { color: var(--warn); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>NADPH Binding from Plate</h1>
+    <p>Load the plate reader file from an E1 titration (ex 295 / em 340). The app subtracts the NADPH-only blank, divides by free tryptophan to correct for the inner filter, calculates the quench Q = (F<sub>0</sub> − F)/F<sub>0</sub> and fits K<sub>d</sub> and Q<sub>max</sub>. To fit a quench table you made in Excel, use <a href="nadph-binding-fitting.html">NADPH Binding Fitting</a>. Everything runs in your browser. <a href="data-fitting-apps.html">Data Fitting Apps</a></p>
+  </header>
+
+  <div class="grid">
+    <div class="controls">
+      <section class="panel">
+        <h2>1. Plate files</h2>
+        <label class="drop" id="drop" for="fileIn">
+          <b>Drop the plate .xlsx here</b> or click to choose
+          <span>One file per titration plate; load several to pool repeat titrations. Each plate is corrected with its own blank, tryptophan and F<sub>0</sub> wells.</span>
+          <input type="file" id="fileIn" multiple accept=".xlsx,.csv,.tsv,.txt" hidden>
+        </label>
+        <div id="plates" style="margin-top:10px"></div>
+        <div class="btns"><button type="button" class="btn" id="clearBtn">Clear</button></div>
+      </section>
+      <section class="panel">
+        <h2>2. What is in each row</h2>
+        <div class="lay" id="lay"></div>
+        <p class="hint">Give replicate rows of the same protein the same name. Rows of different proteins (for example WT in A/B, mutant in G/H) are fitted separately, each with its own F<sub>0</sub>.</p>
+      </section>
+      <section class="panel">
+        <h2>3. [NADPH] in each column</h2>
+        <div class="cols" id="cols"></div>
+        <p class="hint">Leave a column empty to leave it out. One column must be 0 (it gives F<sub>0</sub>).</p>
+        <div class="field" style="margin-top:10px"><label for="xunit">Units</label><input id="xunit" type="text" value="µM"></div>
+      </section>
+    </div>
+
+    <div class="main">
+      <div class="cards" id="cards"></div>
+      <div class="msgs" id="msgs"></div>
+      <section class="panel">
+        <div class="plothead">
+          <h3>Quench vs. [NADPH]</h3>
+          <div class="seg" id="xSeg"><button type="button" data-x="lin" aria-pressed="true">linear</button><button type="button" data-x="log" aria-pressed="false">log</button></div>
+        </div>
+        <svg id="plotA" viewBox="0 0 640 340" role="img" aria-label="Quench versus NADPH with fitted curves"></svg>
+        <div class="legend" id="legendA"></div>
+      </section>
+      <section class="panel">
+        <div class="plothead"><h3>Residuals (data − fit)</h3></div>
+        <svg id="plotB" viewBox="0 0 640 170" role="img" aria-label="Residuals versus NADPH"></svg>
+      </section>
+      <section class="panel">
+        <h2>Results</h2>
+        <div class="tablewrap" id="tbl"></div>
+        <div class="btns"><button type="button" class="btn" id="pngBtn">Save plot (PNG)</button><button type="button" class="btn" id="csvBtn">Save results (CSV)</button><button type="button" class="btn" id="qBtn">Save quench table (CSV)</button></div>
+        <p class="hint">The quench table has [NADPH] in the first column and one column per protein, so it loads straight into NADPH Binding Fitting or Excel.</p>
+      </section>
+      <section class="panel">
+        <h2>Calculation, step by step</h2>
+        <div class="tablewrap" id="steps"></div>
+        <p class="hint">Use this to check your own spreadsheet. Blank = mean of the NADPH-only wells; Trp = mean free-tryptophan wells − blank; F = (protein well − blank) / Trp; Q = 100 × (1 − F / F<sub>0</sub>), with F<sub>0</sub> the mean F of that protein's 0 NADPH wells on the same plate.</p>
+      </section>
+      <section class="panel notes">
+        <h2>Model</h2>
+        <pre class="eq">Q = Qmax × [NADPH] / (Kd + [NADPH])</pre>
+        <p>Q is the fraction of tryptophan emission lost (%), Q<sub>max</sub> the quench with every site filled, and K<sub>d</sub> the [NADPH] that gives half of Q<sub>max</sub>. The fit uses total [NADPH] in place of free [NADPH], which holds when the protein concentration is far below K<sub>d</sub>. Errors are standard errors from the fit (unweighted least squares). Treat K<sub>d</sub> as apparent; it can shift with the emission wavelength used.</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var HEX = ["#3347c9", "#c8640a", "#1b8a5a", "#b23a8a", "#0a8fa6", "#7a6a1a"];
+  var VARS = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)"];
+  var ROWS = "ABCDEFGH".split("");
+  var plates = [], sets = [], fits = [], xmode = "lin", calc = [];
+  var layout = { A: ["protein", "WT"], B: ["protein", "WT"], C: ["blank", ""], D: ["blank", ""], E: ["trp", ""], F: ["trp", ""], G: ["none", ""], H: ["none", ""] };
+  var conc = [0, 1, 2, 5, 10, 25, 50, 75, 100, 150, 200, null];
+  function $(id) { return document.getElementById(id); }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function sig(x, n) { return isFinite(x) ? String(Number(x.toPrecision(n || 3))) : "–"; }
+  function xu() { return $("xunit").value || "µM"; }
+  function yu() { return "%"; }
+  function mean(a) { a = a.filter(isFinite); return a.length ? a.reduce(function (s, v) { return s + v; }, 0) / a.length : NaN; }
+
+  function u16(d, o) { return d[o] | d[o + 1] << 8; }
+  function u32(d, o) { return (d[o] | d[o + 1] << 8 | d[o + 2] << 16 | d[o + 3] << 24) >>> 0; }
+  function unzip(buf) {
+    var d = new Uint8Array(buf), e = -1, files = {}, td = new TextDecoder();
+    for (var i = d.length - 22; i >= Math.max(0, d.length - 65600); i--) if (u32(d, i) === 0x06054b50) { e = i; break; }
+    if (e < 0) throw new Error("This does not look like an .xlsx file.");
+    var n = u16(d, e + 10), p = u32(d, e + 16);
+    for (var k = 0; k < n && u32(d, p) === 0x02014b50; k++) {
+      var method = u16(d, p + 10), csize = u32(d, p + 20), nl = u16(d, p + 28), xl = u16(d, p + 30), cl = u16(d, p + 32), lo = u32(d, p + 42);
+      var name = td.decode(d.subarray(p + 46, p + 46 + nl)), start = lo + 30 + u16(d, lo + 26) + u16(d, lo + 28);
+      files[name] = { method: method, raw: d.subarray(start, start + csize) };
+      p += 46 + nl + xl + cl;
+    }
+    return files;
+  }
+  function inflate(f) {
+    if (!f) return Promise.resolve(null);
+    if (f.method === 0) return Promise.resolve(new TextDecoder().decode(f.raw));
+    if (typeof DecompressionStream === "undefined") return Promise.reject(new Error("This browser cannot open .xlsx files. Update it, or copy the cells from Excel and paste them instead."));
+    return new Response(new Blob([f.raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+  }
+  function tags(doc, name) { return Array.prototype.slice.call(doc.getElementsByTagNameNS("*", name)); }
+  function colIndex(ref) { var m = /^([A-Z]+)(\d+)$/.exec(ref), c = 0; if (!m) return null; for (var i = 0; i < m[1].length; i++) c = c * 26 + m[1].charCodeAt(i) - 64; return { c: c - 1, r: +m[2] - 1 }; }
+  function readXlsx(buf) {
+    var files = unzip(buf), P = new DOMParser();
+    function xml(t) { return t ? P.parseFromString(t, "application/xml") : null; }
+    return Promise.all([inflate(files["xl/workbook.xml"]), inflate(files["xl/_rels/workbook.xml.rels"]), inflate(files["xl/sharedStrings.xml"])]).then(function (r) {
+      if (!r[0]) throw new Error("No workbook found in this file.");
+      var wb = xml(r[0]), rel = {}, ss = [];
+      if (r[1]) tags(xml(r[1]), "Relationship").forEach(function (el) { rel[el.getAttribute("Id")] = el.getAttribute("Target"); });
+      if (r[2]) tags(xml(r[2]), "si").forEach(function (si) { ss.push(tags(si, "t").filter(function (t) { return t.parentNode.localName !== "rPh"; }).map(function (t) { return t.textContent; }).join("")); });
+      var sheets = tags(wb, "sheet").map(function (el, i) {
+        var id = el.getAttribute("r:id") || el.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id"), tgt = rel[id] || ("worksheets/sheet" + (i + 1) + ".xml");
+        return { name: el.getAttribute("name"), path: tgt.charAt(0) === "/" ? tgt.slice(1) : "xl/" + tgt.replace(/^\.\//, "") };
+      });
+      return Promise.all(sheets.map(function (s) { return inflate(files[s.path]); })).then(function (texts) {
+        return sheets.map(function (s, i) {
+          var rows = [];
+          if (!texts[i]) return { name: s.name, rows: rows };
+          tags(xml(texts[i]), "row").forEach(function (rowEl, ri) {
+            var rn = (+rowEl.getAttribute("r") || ri + 1) - 1, out = rows[rn] = rows[rn] || [], pos = 0;
+            tags(rowEl, "c").forEach(function (c) {
+              var ref = c.getAttribute("r"), at = ref ? colIndex(ref) : null, ci = at ? at.c : pos, t = c.getAttribute("t"), v = tags(c, "v")[0], val;
+              pos = ci + 1;
+              if (t === "s") val = v ? ss[+v.textContent] : "";
+              else if (t === "inlineStr") val = tags(c, "t").map(function (x) { return x.textContent; }).join("");
+              else if (t === "str" || t === "e") val = v ? v.textContent : "";
+              else if (t === "b") val = v ? v.textContent === "1" : "";
+              else val = v ? parseFloat(v.textContent) : null;
+              out[ci] = val;
+            });
+          });
+          for (var k = 0; k < rows.length; k++) if (!rows[k]) rows[k] = [];
+          return { name: s.name, rows: rows };
+        });
+      });
+    });
+  }
+
+
+  // ---------- find the 8 × 12 reads in a sheet: a header row "<>, 1..12" (or 1..12) followed by rows A-H ----------
+  function findReads(rows) {
+    var out = [], meta = {};
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i] || [], a = String(r[0] == null ? "" : r[0]).trim();
+      if (a === "Name" && r[1]) meta.name = String(r[1]).trim();
+      if (/^Excitation wavelength/i.test(a)) meta.ex = parseFloat(r.slice(1).filter(function (v) { return v !== null && v !== "" && isFinite(parseFloat(v)); })[0]);
+      if (/^Emission wavelength/i.test(a)) meta.em = parseFloat(r.slice(1).filter(function (v) { return v !== null && v !== "" && isFinite(parseFloat(v)); })[0]);
+      var h = r.slice(1, 13).map(function (v) { return String(v == null ? "" : v).trim(); });
+      if ((a === "<>" || a === "") && h[0] === "1" && h[11] === "12") {
+        var g = {}, any = false;
+        for (var k = 0; k < 8; k++) {
+          var rr = rows[i + 1 + k] || [];
+          if (String(rr[0] == null ? "" : rr[0]).trim().toUpperCase() !== ROWS[k]) break;
+          g[ROWS[k]] = rr.slice(1, 13).map(function (v) { var s = String(v == null ? "" : v).trim(); if (/^over/i.test(s)) return "OVER"; var x = parseFloat(s); if (isFinite(x)) any = true; return isFinite(x) ? x : NaN; });
+        }
+        if (any && g.A) out.push({ name: meta.name || "read " + (out.length + 1), ex: meta.ex, em: meta.em, g: g });
+        meta = {};
+      }
+    }
+    return out;
+  }
+  function pickRead(reads) {
+    var best = 0, score = Infinity;
+    reads.forEach(function (r, i) { var s = (isFinite(r.ex) ? Math.abs(r.ex - 295) : 50) + (isFinite(r.em) ? Math.abs(r.em - 340) : 50); if (s < score) { score = s; best = i; } });
+    return best;
+  }
+  function addPlate(name, reads) {
+    if (!reads.length) { topMsg("No 8 × 12 plate read found in " + esc(name) + ". Load the .xlsx exported by the plate reader.", true); return; }
+    plates.push({ name: name, reads: reads, sel: pickRead(reads) }); update();
+  }
+  var pendingMsgs = [];
+  function topMsg(t, warn) { pendingMsgs.push('<p class="msg' + (warn ? " warn" : "") + '">' + t + '</p>'); update(); }
+
+  // ---------- the calculation ----------
+  function compute() {
+    calc = []; var groups = {}, order = [], warn = [];
+    var names = []; ROWS.forEach(function (R) { if (layout[R][0] === "protein") { var n = layout[R][1].trim() || "protein"; if (names.indexOf(n) < 0) names.push(n); } });
+    var hasBlank = ROWS.some(function (R) { return layout[R][0] === "blank"; }), hasTrp = ROWS.some(function (R) { return layout[R][0] === "trp"; });
+    if (plates.length && !names.length) warn.push("Mark at least one row as protein.");
+    if (plates.length && !hasBlank) warn.push("Mark the NADPH-only rows as blank; without them the water Raman background stays in every well.");
+    if (plates.length && !hasTrp) warn.push("Mark the free-tryptophan rows; without them the inner filter is not corrected.");
+    if (plates.length && conc.indexOf(0) < 0) warn.push("No column has [NADPH] = 0, so F<sub>0</sub> cannot be found.");
+    names.forEach(function (n) { groups[n] = { name: n, x: [], y: [] }; order.push(n); });
+    plates.forEach(function (p, pi) {
+      var g = p.reads[p.sel].g, over = 0;
+      function val(R, c) { var v = g[R] ? g[R][c] : NaN; if (v === "OVER") { over++; return NaN; } return v; }
+      var cols = [];
+      for (var c = 0; c < 12; c++) {
+        if (conc[c] === null || !isFinite(conc[c])) continue;
+        var bl = mean(ROWS.filter(function (R) { return layout[R][0] === "blank"; }).map(function (R) { return val(R, c); }));
+        var tr = mean(ROWS.filter(function (R) { return layout[R][0] === "trp"; }).map(function (R) { return val(R, c); })) - (hasBlank ? bl : 0);
+        if (!hasBlank) bl = 0; if (!hasTrp) tr = 1;
+        var col = { c: c, x: conc[c], blank: bl, trp: tr, F: {} };
+        ROWS.forEach(function (R) { if (layout[R][0] === "protein") col.F[R] = (val(R, c) - bl) / tr; });
+        cols.push(col);
+      }
+      if (over) warn.push(esc(p.name) + ": " + over + " well" + (over > 1 ? "s are" : " is") + " saturated (OVER) and left out. Lower the gain.");
+      names.forEach(function (n) {
+        var rowsN = ROWS.filter(function (R) { return layout[R][0] === "protein" && (layout[R][1].trim() || "protein") === n; });
+        var F0 = mean([].concat.apply([], cols.filter(function (col) { return col.x === 0; }).map(function (col) { return rowsN.map(function (R) { return col.F[R]; }); })));
+        if (!isFinite(F0) || F0 <= 0) { if (conc.indexOf(0) >= 0) warn.push(esc(p.name) + ": no usable 0 NADPH wells for " + esc(n) + "."); return; }
+        cols.forEach(function (col) {
+          rowsN.forEach(function (R) {
+            var q = 100 * (1 - col.F[R] / F0);
+            calc.push({ plate: p.name, pi: pi, name: n, row: R, col: col.c + 1, x: col.x, blank: col.blank, trp: col.trp, raw: g[R] ? g[R][col.c] : NaN, F: col.F[R], F0: F0, Q: q });
+            if (isFinite(q)) { groups[n].x.push(col.x); groups[n].y.push(q); }
+          });
+        });
+      });
+      cols.forEach(function (col) { if (hasTrp && !(col.trp > 0)) warn.push(esc(p.name) + ", column " + (col.c + 1) + ": the tryptophan wells are not above the blank, so this column cannot be corrected."); });
+    });
+    sets = order.map(function (n) { return groups[n]; }).filter(function (s) { return s.x.length; }).slice(0, 6);
+    return warn;
+  }
+
+  // ---------- fitting: Levenberg-Marquardt on [Qmax, ln Kd] ----------
+  function hyp(Q, K, x) { return Q * x / (K + x); }
+  function fitSet(d) {
+    var n = d.x.length, pos = d.x.filter(function (v) { return v > 0; }).sort(function (a, b) { return a - b; });
+    var distinct = {}; d.x.forEach(function (v) { distinct[v] = 1; });
+    if (Object.keys(distinct).length < 3 || !pos.length) return { err: "needs at least three different [NADPH] values" };
+    var xmin = pos[0], xmax = pos[pos.length - 1], ymax = Math.max.apply(null, d.y.map(Math.abs)) || 1;
+    var lo = Math.log(xmin * 1e-3), hi = Math.log(xmax * 1e3);
+    function sse(t) { var s = 0; for (var i = 0; i < n; i++) { var r = d.y[i] - hyp(t[0], Math.exp(t[1]), d.x[i]); s += r * r; } return s; }
+    function jac(t) {
+      var K = Math.exp(t[1]), J = [];
+      for (var i = 0; i < n; i++) { var x = d.x[i]; J.push([x / (K + x), -t[0] * x * K / ((K + x) * (K + x))]); }
+      return J;
+    }
+    var best = null, med = pos[Math.floor(pos.length / 2)];
+    [0.2, 0.5, 1, 2, 5].forEach(function (f) {
+      var t = [ymax * 1.3, Math.log(med * f)], cur = sse(t), lam = 1e-3;
+      for (var it = 0; it < 300; it++) {
+        var J = jac(t), A = [[0, 0], [0, 0]], g = [0, 0];
+        for (var i = 0; i < n; i++) { var r = d.y[i] - hyp(t[0], Math.exp(t[1]), d.x[i]); for (var a = 0; a < 2; a++) { g[a] += J[i][a] * r; for (var b = 0; b < 2; b++) A[a][b] += J[i][a] * J[i][b]; } }
+        var ok = false;
+        for (var tr = 0; tr < 15; tr++) {
+          var a00 = A[0][0] * (1 + lam) + 1e-12, a11 = A[1][1] * (1 + lam) + 1e-12, det = a00 * a11 - A[0][1] * A[1][0];
+          if (!isFinite(det) || det === 0) { lam *= 10; continue; }
+          var d0 = (a11 * g[0] - A[0][1] * g[1]) / det, d1 = (a00 * g[1] - A[1][0] * g[0]) / det;
+          var t2 = [t[0] + d0, Math.min(hi, Math.max(lo, t[1] + Math.max(-2, Math.min(2, d1))))], s2 = sse(t2);
+          if (s2 < cur) { var rel = (cur - s2) / (cur + 1e-300); t = t2; cur = s2; lam = Math.max(lam / 5, 1e-12); ok = true; if (rel < 1e-13) it = 999; break; }
+          lam *= 5;
+        }
+        if (!ok) break;
+      }
+      if (!best || cur < best.sse) best = { t: t, sse: cur };
+    });
+    var J = jac(best.t), A = [[0, 0], [0, 0]];
+    for (var i = 0; i < n; i++) for (var a = 0; a < 2; a++) for (var b = 0; b < 2; b++) A[a][b] += J[i][a] * J[i][b];
+    var det = A[0][0] * A[1][1] - A[0][1] * A[1][0], s2 = best.sse / Math.max(n - 2, 1);
+    var c00 = det ? A[1][1] / det * s2 : NaN, c11 = det ? A[0][0] / det * s2 : NaN, c01 = det ? -A[0][1] / det * s2 : NaN;
+    var K = Math.exp(best.t[1]), Q = best.t[0];
+    var ybar = d.y.reduce(function (s, v) { return s + v; }, 0) / n, sst = d.y.reduce(function (s, v) { return s + (v - ybar) * (v - ybar); }, 0);
+    return { Q: Q, K: K, seQ: Math.sqrt(Math.max(c00, 0)), seK: K * Math.sqrt(Math.max(c11, 0)), corr: c01 / Math.sqrt(c00 * c11),
+      n: n, rmse: Math.sqrt(s2), r2: sst > 0 ? 1 - best.sse / sst : NaN, xmax: xmax, atBound: best.t[1] >= hi - 1e-6 || best.t[1] <= lo + 1e-6 };
+  }
+
+  // ---------- drawing ----------
+  function ticks(a, b, n) {
+    var span = b - a, step = Math.pow(10, Math.floor(Math.log10(span / n))), err = n / span * step;
+    if (err <= 0.15) step *= 10; else if (err <= 0.35) step *= 5; else if (err <= 0.75) step *= 2;
+    var out = []; for (var v = Math.ceil(a / step) * step; v <= b + step * 1e-9; v += step) out.push(+v.toPrecision(12)); return out;
+  }
+  function draw(svgId, kind, col, tok) {
+    var W = 640, H = kind === "res" ? 170 : 340, L = 58, R = 16, T = 14, B = 42, pw = W - L - R, ph = H - T - B, s = "";
+    var good = sets.map(function (d, i) { return { d: d, f: fits[i], i: i }; }).filter(function (o) { return o.f && !o.f.err; });
+    var allx = [], ally = [];
+    sets.forEach(function (d) { allx = allx.concat(d.x); });
+    var log = xmode === "log", posx = allx.filter(function (v) { return v > 0; });
+    if (!allx.length) { $(svgId).innerHTML = '<text x="320" y="' + H / 2 + '" text-anchor="middle" fill="' + tok.muted + '" font-size="12">Load data to see the fit</text>'; return; }
+    var x0 = log ? Math.log10(Math.min.apply(null, posx)) - 0.15 : 0, x1 = log ? Math.log10(Math.max.apply(null, posx)) + 0.1 : Math.max.apply(null, allx) * 1.05;
+    function X(v) { var u = log ? Math.log10(v) : v; return L + (u - x0) / (x1 - x0) * pw; }
+    if (kind === "res") good.forEach(function (o) { o.d.x.forEach(function (x, k) { ally.push(o.d.y[k] - hyp(o.f.Q, o.f.K, x)); }); });
+    else { sets.forEach(function (d) { ally = ally.concat(d.y); }); good.forEach(function (o) { ally.push(o.f.Q * o.f.xmax / (o.f.K + o.f.xmax)); }); ally.push(0); }
+    if (!ally.length) ally = [0, 1];
+    var y0 = Math.min.apply(null, ally), y1 = Math.max.apply(null, ally);
+    if (kind === "res") { var m = Math.max(Math.abs(y0), Math.abs(y1)) || 1; y0 = -m * 1.15; y1 = m * 1.15; } else { var pad = (y1 - y0) * 0.08 || 1; y0 -= pad; y1 += pad; }
+    function Y(v) { return T + (y1 - v) / (y1 - y0) * ph; }
+    ticks(y0, y1, kind === "res" ? 4 : 6).forEach(function (v) { s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="' + tok.grid + '"/><text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end" fill="' + tok.muted + '" font-size="11">' + sig(v) + '</text>'; });
+    var xt = log ? ticks(x0, x1, 4).filter(function (v) { return Math.abs(v - Math.round(v)) < 1e-9; }).map(function (v) { return Math.pow(10, v); }) : ticks(0, x1, 6);
+    xt.forEach(function (v) { s += '<line x1="' + X(v) + '" x2="' + X(v) + '" y1="' + (T + ph) + '" y2="' + (T + ph + 4) + '" stroke="' + tok.muted + '"/><text x="' + X(v) + '" y="' + (T + ph + 17) + '" text-anchor="middle" fill="' + tok.muted + '" font-size="11">' + sig(v) + '</text>'; });
+    s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="' + tok.muted + '" stroke-width="0.8"/>';
+    s += '<line x1="' + L + '" x2="' + L + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="' + tok.muted + '"/><line x1="' + L + '" x2="' + (L + pw) + '" y1="' + (T + ph) + '" y2="' + (T + ph) + '" stroke="' + tok.muted + '"/>';
+    s += '<text x="' + (L + pw / 2) + '" y="' + (H - 6) + '" text-anchor="middle" fill="' + tok.fg + '" font-size="12">[NADPH] (' + esc(xu()) + ')' + (log ? ", log scale" : "") + '</text>';
+    var yl = kind === "res" ? "residual" : "quench" + (yu() ? " (" + esc(yu()) + ")" : "");
+    s += '<text transform="translate(14 ' + (T + ph / 2) + ') rotate(-90)" text-anchor="middle" fill="' + tok.fg + '" font-size="12">' + yl + '</text>';
+    if (kind !== "res") good.forEach(function (o) {
+      var pts = [], xa = log ? Math.pow(10, x0) : 0, N = 160;
+      for (var k = 0; k <= N; k++) { var u = x0 + (x1 - x0) * k / N, x = log ? Math.pow(10, u) : u; if (x < xa) continue; pts.push(X(x).toFixed(1) + "," + Y(hyp(o.f.Q, o.f.K, x)).toFixed(1)); }
+      s += '<polyline fill="none" stroke="' + col[o.i % 6] + '" stroke-width="2" points="' + pts.join(" ") + '"/>';
+    });
+    sets.forEach(function (d, i) {
+      var f = fits[i];
+      d.x.forEach(function (x, k) {
+        if (log && x <= 0) return;
+        var yv = kind === "res" ? (f && !f.err ? d.y[k] - hyp(f.Q, f.K, x) : NaN) : d.y[k];
+        if (!isFinite(yv)) return;
+        s += '<circle cx="' + X(x).toFixed(1) + '" cy="' + Y(yv).toFixed(1) + '" r="3.6" fill="' + col[i % 6] + '" fill-opacity="0.85"/>';
+      });
+    });
+    $(svgId).innerHTML = s;
+    return s;
+  }
+  var TOK = { fg: "var(--fg)", muted: "var(--muted)", grid: "var(--grid)" };
+
+
+  // ---------- page ----------
+  function msg(html, warn) { $("msgs").insertAdjacentHTML("beforeend", '<p class="msg' + (warn ? " warn" : "") + '">' + html + '</p>'); }
+  function buildInputs() {
+    $("lay").innerHTML = ROWS.map(function (R) {
+      var L = layout[R];
+      return '<b>' + R + '</b><select data-r="' + R + '" aria-label="Row ' + R + ' contents">' +
+        [["protein", "protein + NADPH"], ["blank", "NADPH only (blank)"], ["trp", "free Trp + NADPH"], ["none", "not used"]].map(function (o) { return '<option value="' + o[0] + '"' + (L[0] === o[0] ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") +
+        '</select><input type="text" data-n="' + R + '" aria-label="Row ' + R + ' protein name" placeholder="protein name" value="' + esc(L[1]) + '"' + (L[0] === "protein" ? "" : " disabled") + '>';
+    }).join("");
+    $("cols").innerHTML = conc.map(function (v, c) { return '<label>col ' + (c + 1) + '<input type="text" inputmode="decimal" data-c="' + c + '" value="' + (v === null ? "" : v) + '"></label>'; }).join("");
+  }
+  function update() {
+    var warn = compute();
+    fits = sets.map(fitSet);
+    $("plates").innerHTML = plates.map(function (p, i) {
+      return '<div class="pl"><div class="head"><span class="nm" title="' + esc(p.name) + '">' + esc(p.name) + '</span><button type="button" class="x" data-del="' + i + '" aria-label="Remove ' + esc(p.name) + '">×</button></div>' +
+        '<select data-p="' + i + '" aria-label="Read to use">' + p.reads.map(function (r, k) { return '<option value="' + k + '"' + (k === p.sel ? " selected" : "") + '>' + esc(r.name) + (isFinite(r.ex) ? " · ex " + Math.round(r.ex) : "") + (isFinite(r.em) ? " / em " + Math.round(r.em) : "") + '</option>'; }).join("") + '</select></div>';
+    }).join("") || '<p class="hint" style="margin:0">No plate loaded yet.</p>';
+    $("msgs").innerHTML = pendingMsgs.join(""); pendingMsgs = [];
+    if (!plates.length) msg("Load the plate reader .xlsx (step 1), then check the row contents and the [NADPH] in each column.");
+    warn.forEach(function (w) { msg(w, true); });
+    plates.forEach(function (p) { var r = p.reads[p.sel]; if (isFinite(r.ex) && isFinite(r.em) && (Math.abs(r.ex - 295) > 5 || r.em < 325 || r.em > 360)) msg(esc(p.name) + ": the read in use is ex " + Math.round(r.ex) + " / em " + Math.round(r.em) + " nm. E1 uses ex 295 / em 340; choose the tryptophan read in the list under the file name.", true); });
+    $("cards").innerHTML = sets.map(function (d, i) {
+      var f = fits[i];
+      if (f.err) return '<div class="card" style="border-left-color:' + VARS[i % 6] + '"><div class="k">' + esc(d.name) + '</div><div class="s">' + esc(f.err) + '</div></div>';
+      return '<div class="card" style="border-left-color:' + VARS[i % 6] + '"><div class="k">' + esc(d.name) + '</div><div class="v">K<sub>d</sub> = ' + sig(f.K) + ' ± ' + sig(f.seK, 2) + ' ' + esc(xu()) + '</div><div class="s">Q<sub>max</sub> = ' + sig(f.Q) + ' ± ' + sig(f.seQ, 2) + ' % · n = ' + f.n + '</div></div>';
+    }).join("");
+    sets.forEach(function (d, i) {
+      var f = fits[i]; if (f.err) return;
+      if (f.atBound || f.K > 2 * f.xmax) msg('<b>' + esc(d.name) + ':</b> the curve has not levelled off by the highest [NADPH] (' + sig(f.xmax) + ' ' + esc(xu()) + '), so K<sub>d</sub> and Q<sub>max</sub> are not well determined.', true);
+      else if (f.seK > 0.5 * f.K) msg('<b>' + esc(d.name) + ':</b> the K<sub>d</sub> error is more than half its value. Look at the residuals and the replicate scatter.', true);
+    });
+    $("tbl").innerHTML = sets.length ? '<table><thead><tr><th>Protein</th><th>K<sub>d</sub> (' + esc(xu()) + ')</th><th>SE</th><th>Q<sub>max</sub> (%)</th><th>SE</th><th>corr(K<sub>d</sub>, Q<sub>max</sub>)</th><th>n</th><th>RMSE</th><th>R²</th></tr></thead><tbody>' +
+      sets.map(function (d, i) { var f = fits[i]; if (f.err) return '<tr><td>' + esc(d.name) + '</td><td colspan="8">' + esc(f.err) + '</td></tr>'; return '<tr><td>' + esc(d.name) + '</td><td>' + sig(f.K) + '</td><td>' + sig(f.seK, 2) + '</td><td>' + sig(f.Q) + '</td><td>' + sig(f.seQ, 2) + '</td><td>' + sig(f.corr, 2) + '</td><td>' + f.n + '</td><td>' + sig(f.rmse, 2) + '</td><td>' + sig(f.r2, 3) + '</td></tr>'; }).join("") + '</tbody></table>' : '<p class="hint" style="margin:0">No fits yet.</p>';
+    var multi = plates.length > 1;
+    $("steps").innerHTML = calc.length ? '<table><thead><tr>' + (multi ? '<th>Plate</th>' : '') + '<th>Protein</th><th>Well</th><th>[NADPH]</th><th>Raw</th><th>Blank</th><th>Trp</th><th>F</th><th>F<sub>0</sub></th><th>Q (%)</th></tr></thead><tbody>' +
+      calc.map(function (r) { return '<tr>' + (multi ? '<td>' + esc(r.plate) + '</td>' : '') + '<td' + (multi ? ' style="text-align:left;font-family:var(--font)"' : '') + '>' + esc(r.name) + '</td><td>' + r.row + r.col + '</td><td>' + sig(r.x) + '</td><td' + (r.raw === "OVER" ? ' class="bad"' : '') + '>' + (r.raw === "OVER" ? "OVER" : sig(r.raw, 5)) + '</td><td>' + sig(r.blank, 4) + '</td><td>' + sig(r.trp, 4) + '</td><td>' + sig(r.F, 4) + '</td><td>' + sig(r.F0, 4) + '</td><td>' + sig(r.Q, 3) + '</td></tr>'; }).join("") + '</tbody></table>' : '<p class="hint" style="margin:0">Nothing to show yet.</p>';
+    $("legendA").innerHTML = sets.map(function (d, i) { return '<span><i style="background:' + VARS[i % 6] + '"></i>' + esc(d.name) + '</span>'; }).join("");
+    draw("plotA", "main", VARS, TOK); draw("plotB", "res", VARS, TOK);
+  }
+
+  // ---------- inputs ----------
+  function readFiles(files) {
+    Array.prototype.forEach.call(files || [], function (f) {
+      var r = new FileReader();
+      if (/\.xlsx$|\.xlsm$/i.test(f.name)) {
+        r.onload = function () {
+          var res; try { res = readXlsx(r.result); } catch (e) { topMsg(esc(f.name) + ": " + esc(e.message), true); return; }
+          res.then(function (sheets) { addPlate(f.name, [].concat.apply([], sheets.map(function (s) { return findReads(s.rows); }))); }, function (e) { topMsg(esc(f.name) + ": " + esc(e.message), true); });
+        };
+        r.readAsArrayBuffer(f);
+      } else if (/\.xls$/i.test(f.name)) topMsg("Old .xls files cannot be read. Save the file as .xlsx in Excel.", true);
+      else {
+        r.onload = function () {
+          var text = String(r.result).replace(/^﻿/, ""), first = text.split(/\r?\n/).find(function (l) { return l.trim(); }) || "";
+          var d = first.indexOf("\t") >= 0 ? "\t" : first.indexOf(";") >= 0 && first.indexOf(",") < 0 ? ";" : ",";
+          addPlate(f.name, findReads(text.split(/\r?\n/).map(function (l) { return l.split(d).map(function (c) { return c.trim().replace(/^"|"$/g, ""); }); })));
+        };
+        r.readAsText(f);
+      }
+    });
+  }
+  $("fileIn").addEventListener("change", function (e) { readFiles(e.target.files); e.target.value = ""; });
+  var drop = $("drop");
+  ["dragenter", "dragover"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
+  ["dragleave", "drop"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("over"); }); });
+  drop.addEventListener("drop", function (e) { readFiles(e.dataTransfer.files); });
+  $("clearBtn").addEventListener("click", function () { plates = []; update(); });
+  $("plates").addEventListener("click", function (e) { var b = e.target.closest("[data-del]"); if (b) { plates.splice(+b.dataset.del, 1); update(); } });
+  $("plates").addEventListener("change", function (e) { var s = e.target.closest("[data-p]"); if (s) { plates[+s.dataset.p].sel = +s.value; update(); } });
+  $("lay").addEventListener("change", function (e) {
+    var s = e.target.closest("select[data-r]"); if (!s) return; var R = s.dataset.r; layout[R][0] = s.value;
+    if (s.value === "protein" && !layout[R][1]) layout[R][1] = "WT";
+    buildInputs(); update();
+  });
+  $("lay").addEventListener("input", function (e) { var t = e.target.closest("input[data-n]"); if (t) { layout[t.dataset.n][1] = t.value; update(); } });
+  $("cols").addEventListener("input", function (e) { var t = e.target.closest("input[data-c]"); if (!t) return; var v = t.value.trim(), x = parseFloat(v); conc[+t.dataset.c] = v === "" || !isFinite(x) || x < 0 ? null : x; update(); });
+  $("xunit").addEventListener("input", update);
+  $("xSeg").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; xmode = b.dataset.x; Array.prototype.forEach.call($("xSeg").querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", x === b); }); update(); });
+
+  // ---------- export ----------
+  function save(blob, name) { var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+  var q = function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; };
+  $("csvBtn").addEventListener("click", function () {
+    if (!sets.length) return;
+    var rows = [["protein", "Kd_" + xu(), "Kd_SE", "Qmax_pct", "Qmax_SE", "corr_Kd_Qmax", "n", "RMSE", "R2"].map(q).join(",")];
+    sets.forEach(function (d, i) { var f = fits[i]; if (f.err) return; rows.push([q(d.name), f.K, f.seK, f.Q, f.seQ, f.corr, f.n, f.rmse, f.r2].join(",")); });
+    save(new Blob([rows.join("\r\n") + "\r\n"], { type: "text/csv" }), "nadph_binding_fits.csv");
+  });
+  $("qBtn").addEventListener("click", function () {
+    if (!sets.length) return;
+    var rows = [[q("NADPH_" + xu())].concat(sets.map(function (d) { return q(d.name); })).join(",")];
+    sets.forEach(function (d, i) { d.x.forEach(function (x, k) { var r = [x]; sets.forEach(function (_, j) { r.push(j === i ? d.y[k].toFixed(3) : ""); }); rows.push(r.join(",")); }); });
+    save(new Blob([rows.join("\r\n") + "\r\n"], { type: "text/csv" }), "nadph_quench_table.csv");
+  });
+  $("pngBtn").addEventListener("click", function () {
+    if (!sets.length) return;
+    var tok = { fg: "#1b2330", muted: "#5d6b7e", grid: "#e6eaf0" }, body = draw("plotA", "main", HEX, tok);
+    draw("plotA", "main", VARS, TOK);
+    var lg = "", y = 360;
+    sets.forEach(function (d, i) { var f = fits[i], t = d.name + (f.err ? "" : ": Kd = " + sig(f.K) + " ± " + sig(f.seK, 2) + " " + xu() + ", Qmax = " + sig(f.Q) + " ± " + sig(f.seQ, 2) + " %");
+      lg += '<circle cx="66" cy="' + (y - 4) + '" r="4.5" fill="' + HEX[i % 6] + '"/><text x="78" y="' + y + '" fill="#1b2330" font-size="12">' + esc(t) + '</text>'; y += 18; });
+    var H = y + 6, svg = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="' + H + '" viewBox="0 0 640 ' + H + '" font-family="Arial, Helvetica, sans-serif"><rect width="100%" height="100%" fill="#ffffff"/>' + body + lg + '</svg>';
+    var img = new Image(), sc = 2;
+    img.onload = function () { var c = document.createElement("canvas"); c.width = 640 * sc; c.height = H * sc; var x = c.getContext("2d"); x.scale(sc, sc); x.drawImage(img, 0, 0); c.toBlob(function (b) { save(b, "nadph_binding_fit.png"); }); };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  });
+
+  buildInputs(); update();
+})();
+</script>
+</body>
+</html>
