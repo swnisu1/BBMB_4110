@@ -56,6 +56,7 @@ SHORT_BINS = [(2, 5), (6, 10), (11, 25)]
 LONG_BINS = [(40, 100), (101, 300), (301, 1000), (1001, 10**9)]
 STATES = ["H", "M", "L"]
 RNG = np.random.default_rng(20261129)
+FRAME_S = 0.025  # seconds per frame (40 frames/s); set by --frame-interval
 warnings.filterwarnings("ignore")
 
 
@@ -501,9 +502,11 @@ def analyze_frames(fs, ev_steps, n_boot, min_n, dwell_min, rep, out):
     exits = C.sum(1) - np.diag(C)
     ex = pd.DataFrame({"band": STATES, "frames": occ,
                        "exits_per_1000_frames": 1000 * exits / occ,
-                       "release_per_1000_frames": 1000 * R / occ})
+                       "release_per_1000_frames": 1000 * R / occ,
+                       "exit_rate_per_s": exits / occ / FRAME_S,
+                       "release_rate_per_s": R / occ / FRAME_S})
     ex.to_csv(os.path.join(out, "frame_exit_frequencies.csv"), index=False)
-    rep.p("\nExit and release frequencies per 1,000 frames in each band:\n")
+    rep.p(f"\nExit and release frequencies in each band (per 1,000 frames, and per second at {FRAME_S * 1000:g} ms per frame):\n")
     rep.table(ex)
     ratios, rel_d = [], []
     by_rec = {}
@@ -737,13 +740,18 @@ def main(argv=None):
     ap.add_argument("--min-events", type=int, default=10,
                     help="minimum events per recording per group for per-recording tests")
     ap.add_argument("--dwell-min", type=int, default=3, help="shortest dwell (frames) used in dwell fits")
-    ap.add_argument("--frame-interval", type=float, default=None, help="seconds per frame, if known")
+    ap.add_argument("--frame-interval", type=float, default=0.025,
+                    help="seconds per frame (default 0.025 = 40 frames/s)")
     a = ap.parse_args(argv)
+    global FRAME_S
+    FRAME_S = a.frame_interval
     os.makedirs(a.out, exist_ok=True)
     rep = Report(os.path.join(a.out, "report.md"))
     rep.p("# smFRET control analyses")
-    rep.p(f"Bands: H >= {HIGH}, M {LOW}–{HIGH}, L < {LOW}. Durations in frames"
-          + (f" (1 frame = {a.frame_interval} s)." if a.frame_interval else "."))
+    rep.p(f"Bands: H >= {HIGH}, M {LOW}–{HIGH}, L < {LOW}. Durations in frames "
+          f"(1 frame = {a.frame_interval * 1000:g} ms). Lifetime bins 40–100, 101–300, 301–1000 and "
+          ">1000 frames = 1–2.5, 2.5–7.5, 7.5–25 and >25 s; short bins 2–5, 6–10, 11–25 frames "
+          "= 50–125, 150–250, 275–625 ms.")
 
     meta = load(os.path.join(a.data, "recordings.csv"), ["recording", "day", "condition"])
     se_raw = load(os.path.join(a.data, "short_events.csv"),

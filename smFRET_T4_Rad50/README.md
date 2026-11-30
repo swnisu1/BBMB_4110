@@ -2,14 +2,17 @@
 
 | File | What it is |
 |---|---|
-| `T4_Rad50_smFRET_manuscript_draft3.docx` | Current draft. Yellow highlights mark text only the authors can supply. |
+| `T4_Rad50_smFRET_manuscript_draft4.docx` | Current draft: durations in seconds (40 frames/s), abstract without numbers, cohort counts in Methods. Yellow highlights mark open items. |
+| `T4_Rad50_smFRET_manuscript_draft3.docx` | Previous draft. |
+| `manuscript_src/` | Build script that generates the .docx (source of truth for the text). |
+| `HANDOFF.md` | Instructions for finishing the remaining work on the HPC where the data live. |
 | `T4_Rad50_smFRET_manuscript_draft2.docx` | Previous draft, kept for comparison. |
-| `figures/` | Figures 1–4 relabeled (A/B panel letters; Fig. 2 title overlap removed) and the new model figure (Fig. 5), with the scripts that made them. |
+| `figures/` | Figures 1–4 with A/B panel letters and axes relabeled to seconds as a stopgap (to be regenerated from data, see HANDOFF.md), plus the model figure (Fig. 5). |
 | `analysis/` | Control-analysis code for the reviewer questions, with a simulation-based test suite. See `analysis/README.md`. |
 
-## Checklist before submission (most important first)
+## Checklist before submission (most important first; HANDOFF.md has the details)
 
-1. **Frame interval.** Verify it from the movie headers or the acquisition settings used for Coats et al. (JBC 2026). Then convert durations to seconds.
+1. **Frame interval:** done (40 frames/s, 25 ms per frame). Note that the exported traces' time column (0.04 s per row) is wrong and should be fixed before deposition.
 2. **Condition contrasts** (`analysis/` §4). Compare ±ATP, ±Mn²⁺ and ±Mre11 on matched days. This result decides whether the paper is mechanistic.
 3. **Shot-noise and intensity controls for short events** (§1). Fill in the Results paragraph that has the yellow placeholder.
 4. **Markov null for the endpoint trend** (§3). Fill in the Results paragraph.

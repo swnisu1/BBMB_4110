@@ -60,7 +60,7 @@ python3 smfret_controls.py --data path/to/tables --out results --reference stand
 Useful options:
 
 - `--sigma-frame 0.15`: per-frame FRET SD, if `fret_sd` is not available.
-- `--frame-interval 0.04`: seconds per frame, once verified.
+- `--frame-interval 0.025`: seconds per frame (default; 40 frames/s).
 - `--min-events 10`: minimum events per recording per group for per-recording sign tests.
 - `--n-boot 1000`: bootstrap resamples over recordings.
 
