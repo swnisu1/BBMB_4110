@@ -678,7 +678,8 @@ def analyze_conditions(meta, se, ev, fs_runs, reference, rep, out):
             w = (stats.wilcoxon(diffs).pvalue if n >= 6 and np.any(diffs != 0) else np.nan)
             mm_est = mm_p = np.nan
             mm_ok = ""
-            if sub.day.nunique() >= 3 and len(sub) >= 6:
+            sub = sub[sub.day.isin(paired.index)]   # matched days only; never across days
+            if len(paired) >= 3 and len(sub) >= 6:
                 try:
                     sub2 = sub.assign(is_c=(sub.condition == c).astype(int))
                     with warnings.catch_warnings(record=True) as wl:
@@ -704,13 +705,22 @@ def analyze_conditions(meta, se, ev, fs_runs, reference, rep, out):
           "in which case the estimate equals an ordinary regression:\n")
     rep.table(ct)
 
-    # event-level GEE on high-entry endpoint
+    # event-level GEE on high-entry endpoint. Only conditions with >= 3 days on
+    # which the reference was also recorded are included, and only those matched
+    # days are used; otherwise condition is confounded with day and no model is fit.
     if ev is not None:
+        ref_days = set(pm.loc[pm.condition == reference, "day"])
+        ok = [c for c in conds if len(ref_days & set(pm.loc[pm.condition == c, "day"])) >= 3]
+        if not ok:
+            rep.p("\nEvent-level GEE not fitted: no condition has at least 3 days that also "
+                  "include the reference condition, so condition is confounded with day.")
         d = ev[ev["first"] == "H"].merge(meta, on="recording", how="left")
-        d = d[d.condition.notna()].copy()
+        d = d[d.condition.isin([reference] + ok)].copy()
+        matched = ref_days & set(d.loc[d.condition.isin(ok), "day"])
+        d = d[d.day.isin(matched)]
         d["end_L"] = (d["last"] == "L").astype(int)
         d["log10T"] = np.log10(d.event_frames)
-        if d.condition.nunique() >= 2 and d.recording.nunique() >= 4:
+        if ok and d.condition.nunique() >= 2 and d.recording.nunique() >= 4:
             try:
                 fit = smf.gee(f"end_L ~ log10T * C(condition, Treatment('{reference}'))",
                               groups="recording", data=d, family=sm.families.Binomial(),
