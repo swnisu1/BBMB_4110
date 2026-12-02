@@ -370,13 +370,19 @@ const T50Fit = (() => {
     const raw = fields(lines[0].s, sep), head = raw.map(s => s.toLowerCase());
     const ti0 = head.findIndex(h => /^(temp|temperature|t)\b/.test(h));
     const hasHeader = ti0 >= 0;
-    const ti = hasHeader ? ti0 : 0, ai = hasHeader ? head.indexOf('activity') : 1, si = head.indexOf('series');
+    let ti = hasHeader ? ti0 : 0, ai = hasHeader ? head.indexOf('activity') : 1, si = hasHeader ? head.indexOf('series') : -1, ncol = hasHeader ? head.length : 2;
+    // no header row: two columns are temperature, activity; three columns are series, temperature, activity (the series column is the one that is text)
+    if (!hasHeader && raw.length === 3) {
+      ncol = 3; si = raw.findIndex(v => v !== '' && !Number.isFinite(Number(v)) && !/^(unheated|control|untreated|reference|ref)$/i.test(v));
+      if (si < 0) si = 0;
+      const rest = [0, 1, 2].filter(j => j !== si); ti = rest[0]; ai = rest[1];
+    }
     const wide = hasHeader && ai < 0;
     if (wide && head.length < 2) throw Error('Add at least one activity column after temperature.');
     const rows = [];
     for (const line of lines.slice(hasHeader ? 1 : 0)) {
       const a = fields(line.s, sep);
-      if (a.length !== (hasHeader ? head.length : 2)) throw Error(`Line ${line.i}: the number of columns does not match. Use series, temperature, activity.`);
+      if (a.length !== ncol) throw Error(`Line ${line.i}: the number of columns does not match. Use series, temperature, activity on every row.`);
       const control = /^(unheated|control|untreated|reference|ref)$/i.test(a[ti]);
       const T = control ? null : Number(a[ti]);
       if (!control && (!a[ti] || !Number.isFinite(T))) throw Error(`Line ${line.i}: temperature must be a number or “unheated”.`);

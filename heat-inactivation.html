@@ -304,13 +304,18 @@ const HeatFit = (() => {
     const sep=lines[0].s.includes('\t')?'\t':lines[0].s.includes(';')?';':',';
     const head=fields(lines[0].s,sep).map(s=>s.toLowerCase());
     const hasHeader=head.includes('time');
-    let ti=hasHeader?head.indexOf('time'):0, ai=hasHeader?head.indexOf('activity'):1, si=head.indexOf('series');
+    let ti=hasHeader?head.indexOf('time'):0, ai=hasHeader?head.indexOf('activity'):1, si=hasHeader?head.indexOf('series'):-1, ncol=hasHeader?head.length:2;
+    // no header row: two columns are time, activity; with three, the text column is the series and the others are time, activity in that order
+    if(!hasHeader&&head.length===3){
+      ncol=3; si=head.findIndex(v=>v!==''&&!Number.isFinite(Number(v))&&!/^(unheated|control)$/i.test(v)); if(si<0)si=2;
+      const rest=[0,1,2].filter(j=>j!==si); ti=rest[0]; ai=rest[1];
+    }
     const wide=hasHeader&&ai<0;
     if(wide&&head.length<2)throw Error('Add at least one activity column after time.');
     const rows=[];
     for(const line of lines.slice(hasHeader?1:0)) {
       const a=fields(line.s,sep);
-      if(a.length!==(hasHeader?head.length:2))throw Error(`Line ${line.i}: the number of columns does not match. Use time, activity, and optionally series.`);
+      if(a.length!==ncol)throw Error(`Line ${line.i}: the number of columns does not match. Use time, activity, and optionally series.`);
       const control=/^(unheated|control)$/i.test(a[ti]);
       const t=control?null:Number(a[ti]);
       if(!control&&(!a[ti]||!Number.isFinite(t)||t<0))throw Error(`Line ${line.i}: time must be a nonnegative number or “unheated”.`);
