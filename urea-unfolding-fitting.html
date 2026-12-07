@@ -263,8 +263,9 @@ td.neg { color: var(--warn); }
         </div>
         <div class="gridshow"><span>Grid shows</span><div class="seg small" id="gridSeg"><button type="button" data-g="D" aria-pressed="true">Urea (M)</button><button type="button" data-g="protein" aria-pressed="false">Protein</button></div><label for="fillAll" style="margin-left:10px">Fill every well with</label><input id="fillAll" type="text" style="width:80px"><button type="button" class="btn" id="fillBtn">Fill</button></div>
         <div class="tablewrap" id="layoutGrid"></div>
-        <div class="btns"><button type="button" class="btn" id="copyTop">Copy the top row to every row</button><button type="button" class="btn" id="copyLeft">Copy the left column to every column</button><button type="button" class="btn" id="copyReads">Use this layout for every read</button></div>
-        <p class="hint">Use <b>Grid shows</b> to pick what you are typing into the wells: the final <b>urea</b> concentration (M) or the <b>protein</b> (WT, mutant…). Every well has its own values, so the plate can be laid out any way you like. Type <b>0</b> as the protein for the no-protein (buffer + urea) blanks, and give the blanks their urea too, so each protein well is matched to the blank at the same urea. <b>Fill every well with</b> puts one value in every well (except wells you left out); <b>Copy the top row to every row</b> and <b>Copy the left column to every column</b> copy whatever the grid is showing. You can also paste a row or block from Excel. Wells with the same protein in the same read are replicates and are fit together. Leave the urea empty for wells that should not be used. A reread of the same plate starts with the same layout.</p>
+        <div class="btns"><button type="button" class="btn" id="copyTop">Copy the top row to every row</button><button type="button" class="btn" id="copyLeft">Copy the left column to every column</button></div>
+        <label class="check"><input type="checkbox" id="sameLayout" checked><span>Same layout for every read (the reread is the same plate). Untick only if a read needs its own layout.</span></label>
+        <p class="hint">Use <b>Grid shows</b> to pick what you are typing into the wells: the final <b>urea</b> concentration (M) or the <b>protein</b> (WT, mutant…). Every well has its own values, so the plate can be laid out any way you like. Type <b>0</b> as the protein for the no-protein (buffer + urea) blanks, and give the blanks their urea too, so each protein well is matched to the blank at the same urea. <b>Fill every well with</b> puts one value in every well (except wells you left out); <b>Copy the top row to every row</b> and <b>Copy the left column to every column</b> copy whatever the grid is showing. You can also paste a row or block from Excel. Wells with the same protein in the same read are replicates and are fit together. Leave the urea empty for wells that should not be used. Anything you type or paste applies to every read while <b>Same layout for every read</b> is ticked; wells you leave out are left out of that read only.</p>
       </section>
 
       <section class="panel plot" id="specPanel" hidden>
@@ -1255,17 +1256,18 @@ td.neg { color: var(--warn); }
   function copyAcross(byRow) {
     if (cur < 0) return; var r = runs[cur], k = G.gk, top = r.rowsUsed[0], left = r.colsUsed[0];
     r.order.forEach(function (w) { var src = r.cfg.wells[byRow ? top + w.slice(1) : w.charAt(0) + left]; if ((byRow ? w.charAt(0) !== top : +w.slice(1) !== left) && src && r.cfg.wells[w].role !== "off") r.cfg.wells[w][k] = src[k]; });
-    buildLayout(); render();
+    syncLayout(); buildLayout(); render();
   }
   $("copyTop").addEventListener("click", function () { copyAcross(true); });
   $("copyLeft").addEventListener("click", function () { copyAcross(false); });
   $("gridSeg").addEventListener("click", function (e) { var b = e.target.closest("button[data-g]"); if (!b) return; G.gk = b.dataset.g; buildLayout(); });
-  $("fillBtn").addEventListener("click", function () { if (cur < 0) return; var r = runs[cur], x = parseKey(G.gk, $("fillAll").value); r.order.forEach(function (w) { if (r.cfg.wells[w].role !== "off") r.cfg.wells[w][G.gk] = x; }); buildLayout(); render(); });
-  $("copyReads").addEventListener("click", function () { if (cur < 0) return; runs.forEach(function (r) { if (r !== runs[cur]) copyCfg(runs[cur], r); }); render(); topMsg("This layout now applies to all " + runs.length + " reads."); });
+  $("fillBtn").addEventListener("click", function () { if (cur < 0) return; var r = runs[cur], x = parseKey(G.gk, $("fillAll").value); r.order.forEach(function (w) { if (r.cfg.wells[w].role !== "off") r.cfg.wells[w][G.gk] = x; }); syncLayout(); buildLayout(); render(); });
+  function syncLayout() { if (cur < 0 || !$("sameLayout").checked) return; var f = runs[cur]; runs.forEach(function (r) { if (r !== f) r.order.forEach(function (w) { var s = f.cfg.wells[w]; if (s) { r.cfg.wells[w].D = s.D; r.cfg.wells[w].protein = s.protein; } }); }); }
+  $("sameLayout").addEventListener("change", function () { if ($("sameLayout").checked && runs.length > 1) { syncLayout(); render(); topMsg("This layout now applies to all " + runs.length + " reads."); } });
   var lg = $("layoutGrid");
   lg.addEventListener("input", function (e) {
     var el = e.target, cfg = runs[cur].cfg;
-    if (el.dataset.wd !== undefined) { cfg.wells[el.dataset.wd][G.gk] = parseKey(G.gk, el.value); render(); }
+    if (el.dataset.wd !== undefined) { cfg.wells[el.dataset.wd][G.gk] = parseKey(G.gk, el.value); syncLayout(); render(); }
   });
   lg.addEventListener("paste", function (e) {
     var el = e.target; if (el.tagName !== "INPUT" || el.dataset.wd === undefined) return;
@@ -1274,7 +1276,7 @@ td.neg { color: var(--warn); }
     var grid = t.replace(/\r/g, "").replace(/\n$/, "").split("\n").map(function (l) { return l.indexOf("\t") >= 0 ? l.split("\t") : l.trim().split(/\s*[,;]\s*|\s+/); });
     var r0 = +el.dataset.r, c0 = +el.dataset.c, cfg = runs[cur].cfg;
     grid.forEach(function (line, dr) { line.forEach(function (v, dc) { var x = lg.querySelector('input[data-r="' + (r0 + dr) + '"][data-c="' + (c0 + dc) + '"]'); if (x) { x.value = v.trim(); cfg.wells[x.dataset.wd][G.gk] = parseKey(G.gk, v); } }); });
-    render();
+    syncLayout(); render();
   });
 
   syncInputs(); buildRunSel(); render();
