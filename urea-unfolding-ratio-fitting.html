@@ -281,7 +281,6 @@ td.neg { color: var(--warn); }
         <p class="hint">Mean spectrum at each urea concentration (replicates averaged), blank subtracted. Normalised scales each spectrum to its own maximum, which shows the shift in the emission maximum.</p>
       </section>
 
-      <div class="cards" id="cards"></div>
       <div class="msgs" id="msgs"></div>
 
       <section class="panel fitp" hidden>
@@ -291,7 +290,8 @@ td.neg { color: var(--warn); }
             <div class="seg small" id="readsSeg"><button type="button" data-r="cur" aria-pressed="true">this read</button><button type="button" data-r="all" aria-pressed="false">all reads</button></div></div>
         </div>
         <div class="tablewrap" id="dsTbl"></div>
-        <p class="hint">Click a row to look at that series in detail. ΔG<sub>water</sub> = m·C<sub>m</sub>; its SE includes the correlation between m and C<sub>m</sub>. For oligomeric Lk-ADH these are apparent two-state parameters.</p>
+        <p class="hint" id="fitInfo"></p>
+        <p class="hint">Click a row to show that series in the plots. ΔG<sub>water</sub> = m·C<sub>m</sub>; its SE includes the correlation between m and C<sub>m</sub>. For oligomeric Lk-ADH these are apparent two-state parameters.</p>
       </section>
       <section class="panel plot fitp" hidden>
         <div class="plothead">
@@ -964,7 +964,7 @@ td.neg { color: var(--warn); }
 
   // ---------- fit panels ----------
   var exportTables = {};
-  function hideFit() { Array.prototype.forEach.call(document.querySelectorAll(".fitp"), function (p) { p.hidden = true; }); $("cards").innerHTML = ""; $("msgs").innerHTML = ""; }
+  function hideFit() { Array.prototype.forEach.call(document.querySelectorAll(".fitp"), function (p) { p.hidden = true; }); $("msgs").innerHTML = ""; }
   var FITS = {};
   function fitsFor(D) { FITS = {}; D.forEach(function (d) { FITS[d.key] = fitUnfold(d, runs[d.ri].T); }); return FITS; }
   function drawFit(D) {
@@ -994,24 +994,17 @@ td.neg { color: var(--warn); }
     var refD = fitted.filter(function (d) { return d.protein === G.refP && d.ri === sel.ri; })[0], RF = refD ? FITS[refD.key] : null;
     function cmp(d) { var f = FITS[d.key], rd = fitted.filter(function (x) { return x.protein === G.refP && x.ri === d.ri; })[0]; if (!rd || rd === d) return null; var r = FITS[rd.key], dCm = f.Cm - r.Cm, se = Math.sqrt(f.seCm * f.seCm + r.seCm * r.seCm), mbar = (f.m + r.m) / 2; return { dCm: dCm, se: se, ddG: mbar * dCm, seDDG: mbar * se, ddGw: f.dG - r.dG, seDDGw: Math.sqrt(f.seDG * f.seDG + r.seDG * r.seDG), mbar: mbar, ref: rd }; }
     var cs = cmp(sel);
-    $("cards").innerHTML =
-      '<div class="card hot"><div class="k">C<sub>m</sub> · ' + esc(sel.name) + '</div><div class="v">' + sig(F.Cm) + ' M</div><div class="s">± ' + sig(F.seCm) + ' SE</div></div>' +
-      '<div class="card"><div class="k">m (kJ mol⁻¹ M⁻¹)</div><div class="v">' + sig(F.m) + '</div><div class="s">± ' + sig(F.seM) + ' SE</div></div>' +
-      '<div class="card"><div class="k">ΔG<sub>water</sub> (kJ/mol)</div><div class="v">' + sig(F.dG) + '</div><div class="s">± ' + sig(F.seDG) + ' SE · ' + sig(F.dG / 4.184) + ' kcal/mol</div></div>' +
-      (cs ? '<div class="card"><div class="k">ΔC<sub>m</sub> vs ' + esc(G.refP) + ' (M)</div><div class="v">' + (cs.dCm > 0 ? "+" : "") + sig(cs.dCm) + '</div><div class="s">± ' + sig(cs.se) + ' SE</div></div>' +
-        '<div class="card"><div class="k">ΔΔG ≈ m̄·ΔC<sub>m</sub> (kJ/mol)</div><div class="v">' + (cs.ddG > 0 ? "+" : "") + sig(cs.ddG) + '</div><div class="s">± ' + sig(cs.seDDG) + ' · m̄ = ' + sig(cs.mbar) + '</div></div>' : "") +
-      (F.keys[0] === "R" ? '<div class="card"><div class="k">Q = F<sub>U</sub>/F<sub>N</sub> at ' + chName("Fa") + '</div><div class="v">' + sig(F.Q) + '</div><div class="s">with Q = 1, C<sub>m</sub> would be ' + sig(F.naive.Cm) + ' M</div></div>' : "") +
-      '<div class="card"><div class="k">Fit</div><div class="v" style="font-size:14px">' + fitLabel(F) + '</div><div class="s">' + F.n + ' points · ' + sig(F.T) + ' °C · RMS ' + F.rms.map(function (x) { return sig(x); }).join(", ") + '</div></div>';
-    F.warn.forEach(function (t) { m.push(["warn", esc(sel.name) + ": " + t]); });
+    scope.forEach(function (d) { var f = FITS[d.key]; if (f && !f.err) f.warn.forEach(function (t) { m.push(["warn", esc(d.name) + ": " + t]); }); });
     if (cs) m.push(["", (cs.dCm < 0 ? "The " + esc(sel.protein) + " midpoint is " + sig(-cs.dCm) + " M lower than " + esc(G.refP) + ", so it unfolds at lower urea (less stable under these conditions)" : "The " + esc(sel.protein) + " midpoint is " + sig(cs.dCm) + " M higher than " + esc(G.refP) + ", so more urea is needed to unfold it (more stable under these conditions)") + (Math.abs(cs.dCm) < 2 * cs.se ? ", but the difference is less than 2 SE and may not be real." : " (difference " + sig(Math.abs(cs.dCm) / cs.se, 2) + " × its SE).") + " ΔΔG = m̄·ΔC<sub>m</sub> uses the average m, which is usually more precise than the difference of the extrapolated ΔG<sub>water</sub> values (" + (cs.ddGw > 0 ? "+" : "") + sig(cs.ddGw) + " ± " + sig(cs.seDDGw) + " kJ/mol)."]);
     msgs.innerHTML = m.map(function (x) { return '<p class="msg ' + x[0] + '">' + x[1] + '</p>'; }).join("");
 
     // series table
-    $("dsTbl").innerHTML = '<table class="data"><thead><tr><th>Series</th><th>read</th><th>points</th><th>C<sub>m</sub> (M)</th><th>m (kJ mol⁻¹ M⁻¹)</th><th>ΔG<sub>water</sub> (kJ/mol)</th><th>ΔC<sub>m</sub> vs ' + esc(G.refP) + '</th><th>RMS</th><th style="text-align:left">note</th></tr></thead><tbody>' + scope.map(function (d) {
+    $("fitInfo").innerHTML = "Fitted: <b>" + fitLabel(F) + "</b> · " + sig(F.T) + " °C · " + F.n + " points · " + (F.nb === 2 ? "flat baselines" : "sloping baselines") + " · RMS " + F.rms.map(function (x) { return sig(x); }).join(", ") + " (selected series). ΔC<sub>m</sub> = C<sub>m</sub> − C<sub>m</sub>(" + esc(G.refP) + "); ΔΔG ≈ m̄·ΔC<sub>m</sub> (m̄ = average m of the two). Negative = less stable than " + esc(G.refP) + ". Q = F<sub>U</sub>/F<sub>N</sub> at " + chName("Fa") + " (brightness correction).";
+    $("dsTbl").innerHTML = '<table class="data"><thead><tr><th>Series</th><th>read</th><th>C<sub>m</sub> (M)</th><th>m (kJ mol⁻¹ M⁻¹)</th><th>ΔG<sub>water</sub> (kJ/mol)</th><th>ΔC<sub>m</sub> (M)</th><th>ΔΔG (kJ/mol)</th><th>Q</th><th>C<sub>m</sub> if Q = 1</th></tr></thead><tbody>' + scope.map(function (d) {
       var f = FITS[d.key], col = protColor(d.protein), dot = '<i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:' + col + '"></i>';
-      if (f.err) return '<tr><td>' + dot + esc(d.protein) + '</td><td>' + (d.ri + 1) + '</td><td>' + d.D.length + '</td><td colspan="6" style="text-align:left;font-family:var(--font);color:var(--muted)">' + esc(f.err) + '</td></tr>';
+      if (f.err) return '<tr><td>' + dot + esc(d.protein) + '</td><td>' + (d.ri + 1) + '</td><td colspan="7" style="text-align:left;font-family:var(--font);color:var(--muted)">' + esc(f.err) + '</td></tr>';
       var c = cmp(d);
-      return '<tr data-s="' + esc(d.key) + '" class="' + (d.key === G.sel ? "sel" : "") + '"><td>' + dot + esc(d.protein) + '</td><td>' + esc(readName(d.ri)) + '</td><td>' + f.n + '</td><td>' + sig(f.Cm) + ' ± ' + sig(f.seCm) + '</td><td>' + sig(f.m) + ' ± ' + sig(f.seM) + '</td><td>' + sig(f.dG) + ' ± ' + sig(f.seDG) + '</td><td>' + (c ? (c.dCm > 0 ? "+" : "") + sig(c.dCm) + ' ± ' + sig(c.se) : "") + '</td><td>' + f.rms.map(function (x) { return sig(x); }).join(", ") + '</td><td class="l">' + (f.warn.length ? '<span class="flag">' + f.warn.length + ' warning' + (f.warn.length > 1 ? "s" : "") + '</span>' : "") + '</td></tr>';
+      return '<tr data-s="' + esc(d.key) + '" class="' + (d.key === G.sel ? "sel" : "") + '"><td>' + dot + esc(d.protein) + '</td><td>' + (d.ri + 1) + '</td><td>' + sig(f.Cm) + ' ± ' + sig(f.seCm) + '</td><td>' + sig(f.m) + ' ± ' + sig(f.seM) + '</td><td>' + sig(f.dG) + ' ± ' + sig(f.seDG) + '</td><td>' + (c ? (c.dCm > 0 ? "+" : "") + sig(c.dCm) + ' ± ' + sig(c.se) : "") + '</td><td>' + (c ? (c.ddG > 0 ? "+" : "") + sig(c.ddG) + ' ± ' + sig(c.seDDG) : "") + '</td><td>' + (f.keys[0] === "R" ? sig(f.Q) : "—") + '</td><td>' + (f.keys[0] === "R" && f.naive ? sig(f.naive.Cm) : "—") + '</td></tr>';
     }).join("") + '</tbody></table>';
 
     // unfolding plot
