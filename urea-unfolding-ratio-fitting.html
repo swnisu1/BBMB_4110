@@ -1071,7 +1071,7 @@ td.neg { color: var(--warn); }
 
     // export tables
     var tp = [["series", "protein", "read", "time_min", "T_C", "channels", "slopes", "n", "Cm (M)", "SE_Cm", "m (kJ/mol/M)", "SE_m", "dG_water (kJ/mol)", "SE_dG", "dCm_vs_" + G.refP + " (M)", "SE_dCm", "ddG_mbar_dCm (kJ/mol)", "channel", "aN", "SE_aN", "bN", "SE_bN", "aU", "SE_aU", "bU", "SE_bU", "RMS"]];
-    var td = [["series", "well", "urea (M)", "channel", "F (RFU)", "fit", "residual", "fU_observed", "fU_model"]], tc = [["series", "urea (M)", "fU", "fit_" + chName("Fa"), "fit_" + chName("Fb"), "fit_" + chName("R")]];
+    var td = [["series", "well", "urea (M)", "channel", "value (RFU or ratio)", "fit", "residual", "fU_observed", "fU_model"]], tc = [["series", "urea (M)", "fU", "fit_" + chName("Fa"), "fit_" + chName("Fb"), "fit_" + chName("R")]];
     D.forEach(function (d) {
       var f = FITS[d.key]; if (f.err) return; var c = cmp(d);
       f.base.forEach(function (b, ci) { tp.push([d.name, d.protein, d.ri + 1, runs[d.ri].tmin, f.T, fitLabel(f), f.nb === 4 ? "fitted" : "fixed 0", f.n, f.Cm, f.seCm, f.m, f.seM, f.dG, f.seDG, c ? c.dCm : "", c ? c.se : "", c ? c.ddG : "", chName(f.keys[ci]), b.aN, b.se.aN, b.bN, b.se.bN, b.aU, b.se.aU, b.bU, b.se.bU, f.rms[ci]]); });
