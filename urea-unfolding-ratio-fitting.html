@@ -240,7 +240,7 @@ td.neg { color: var(--warn); }
           </div>
         </div>
         <div class="tablewrap" id="plateGrid"></div>
-        <p class="hint">Each well shows its spectrum (blank subtracted for protein wells), the ratio F<sub>b</sub>/F<sub>a</sub> and the urea concentration. The coloured bar is the protein. Yellow: precipitate recorded (P). Red: the reader reported OVER (saturated) at some wavelength; lower the gain and reread. Dashed outline: no-protein blank. "?" : not checked yet.</p>
+        <p class="hint">Each well shows its spectrum (blank subtracted for protein wells), the ratio F<sub>b</sub>/F<sub>a</sub> and the urea concentration. The coloured bar is the protein. Yellow: precipitate recorded (P). Red: the reader reported OVER (saturated) at some wavelength; lower the gain and reread. Dashed outline: no-protein blank.</p>
       </section>
 
       <section class="panel plot" id="wellPanel" hidden>
@@ -255,7 +255,6 @@ td.neg { color: var(--warn); }
           <label>This well is <select id="wRole"><option value="sample">a protein sample</option><option value="off">left out</option></select></label>
           <label class="check" style="margin:0"><input type="checkbox" id="wPrecip"><span>visible precipitate</span></label>
         </div>
-        <div class="dctl"><button type="button" class="btn primary" id="wUse">This spectrum is OK</button><span id="wUseNote" class="hint" style="margin:0"></span></div>
       </section>
 
       <section class="panel" id="layoutPanel" hidden>
@@ -535,7 +534,6 @@ td.neg { color: var(--warn); }
   // a well whose protein is 0 (or "blank" / "none") is a no-protein blank; any other well not left out is a protein sample
   function isNoProtein(p) { p = String(p || "").trim().toLowerCase(); return p === "0" || p === "blank" || p === "none" || p === "buffer"; }
   function syncBlank(run) { run.order.forEach(function (w) { var c = run.cfg.wells[w]; if (c.role !== "off") c.role = isNoProtein(c.protein) ? "blank" : "sample"; }); }
-  function uncheckedCount(run) { return run.order.filter(function (w) { var c = run.cfg.wells[w]; return c.role !== "off" && !c.ok; }).length; }
   function addRuns(found, base) {
     var fresh = found.filter(function (r) { return !runs.some(function (o) { return sameRun(o, r); }) && !found.some(function (o) { return o !== r && found.indexOf(o) < found.indexOf(r) && sameRun(o, r); }); });
     if (!fresh.length) { topMsg(found.length ? "That read is already loaded." : "No spectra found in " + esc(base) + ". Expected a “Wavel.” row followed by rows named A1, A2…, or a Wavelength column with well names as headers.", "warn"); return; }
@@ -880,13 +878,6 @@ td.neg { color: var(--warn); }
     computeAll();
     var D = datasets();
     drawPlate(); drawWell(); drawSpectra(D);
-    // no fits until the student has looked at every spectrum (in every read)
-    var unchk = runs.reduce(function (a, r) { return a + uncheckedCount(r); }, 0);
-    if (unchk) {
-      hideFit(); $("ratioPanel").hidden = true; $("repPanel").hidden = true; $("exportPanel").hidden = true;
-      $("msgs").innerHTML = '<p class="msg warn"><b>' + unchk + ' well' + (unchk > 1 ? "s have" : " has") + ' not been checked yet' + (runs.length > 1 ? " (all reads)" : "") + '.</b> Open each well, look at its spectrum and click <b>This spectrum is OK</b> (or leave the well out). The fits appear when every well is checked.</p>';
-      return;
-    }
     drawFit(D); drawRatio(D); drawRepeat(D);
     $("exportPanel").hidden = false;
   }
@@ -906,7 +897,7 @@ td.neg { color: var(--warn); }
         [G.la, G.lb].forEach(function (l) { if (l >= x0 && l <= x1) s += '<line x1="' + X(l).toFixed(1) + '" x2="' + X(l).toFixed(1) + '" y1="0" y2="30" stroke="var(--grid)" stroke-width="1"/>'; });
         s += r.wl.length > 2 ? polyline(r.wl.map(function (l, k) { return [X(l), Y(y[k])]; }), o.role === "blank" ? "var(--muted)" : protColor(o.protein), null, 1.3) : r.wl.map(function (l, k) { return isFinite(y[k]) ? '<circle cx="' + X(l) + '" cy="' + Y(y[k]) + '" r="2" fill="var(--muted)"/>' : ""; }).join("");
         s += '</svg>';
-        var q = o.sat ? " q3" : o.precip ? " q2" : "", unk = o.role !== "off" && !o.ok, cls = "wl" + (w === selWell ? " sel" : "") + (o.role === "off" ? " off" : o.role === "blank" ? " blank" : "") + q + (unk ? " unchk" : "");
+        var q = o.sat ? " q3" : o.precip ? " q2" : "", unk = false, cls = "wl" + (w === selWell ? " sel" : "") + (o.role === "off" ? " off" : o.role === "blank" ? " blank" : "") + q + (unk ? " unchk" : "");
         var tip = w + ": " + (o.role === "blank" ? "blank" : o.role === "off" ? "left out" : o.protein) + (isFinite(o.D) ? ", " + sig(o.D) + " M urea" : "") + (isFinite(o.R) ? ", ratio " + o.R.toFixed(3) : "") + (o.sat ? ", OVER at " + o.sat + " wavelength" + (o.sat > 1 ? "s" : "") : "") + (o.precip ? ", precipitate recorded" : "") + (o.bkind === "interp" || o.bkind === "nearest" ? ", " + o.btext : "");
         h += '<td><button type="button" class="' + cls + '" data-w="' + w + '" title="' + esc(tip) + '">' + (o.role === "sample" ? '<i class="bar" style="background:' + protColor(o.protein) + '"></i>' : "") + (o.precip ? '<span class="pp">P</span>' : "") + s +
           '<span class="num">' + (unk ? "?" : o.role !== "blank" && isFinite(o.R) ? o.R.toFixed(3) : o.role === "blank" ? "blank ✓" : "—") + (!unk && o.role === "sample" && isFinite(o.R) ? " ✓" : "") + '</span><span class="sx">' + (isFinite(o.D) ? sig(o.D) + " M" : "&nbsp;") + '</span></button></td>';
@@ -944,11 +935,6 @@ td.neg { color: var(--warn); }
     if (o.sat) st += '<br><span style="color:var(--warn)">The reader reported OVER at ' + o.sat + ' wavelength' + (o.sat > 1 ? "s" : "") + ' (shown as gaps). Lower the gain and reread, keeping the same gain for every sample.</span>';
     $("wellStats").innerHTML = st;
     $("wRole").value = cfg.role === "off" ? "off" : "sample"; $("wPrecip").checked = !!cfg.precip;
-    var use = $("wUse"), left = uncheckedCount(r);
-    use.hidden = cfg.role === "off";
-    use.textContent = cfg.ok ? "✓ Spectrum accepted (click to undo)" : "This spectrum is OK";
-    use.classList.toggle("primary", !cfg.ok);
-    $("wUseNote").textContent = left ? left + " well" + (left > 1 ? "s" : "") + " in this read still to check." : "Every well in this read is checked.";
   }
 
   // spectra panel
@@ -1267,14 +1253,6 @@ td.neg { color: var(--warn); }
   function step(d) { var o = runs[cur].order, i = o.indexOf(selWell); selWell = o[(i + d + o.length) % o.length]; render(); }
   $("prevW").addEventListener("click", function () { step(-1); }); $("nextW").addEventListener("click", function () { step(1); });
   $("wRole").addEventListener("change", function (e) { var c = runs[cur].cfg.wells[selWell]; c.role = e.target.value; c.ok = false; buildLayout(); render(); });
-  $("wUse").addEventListener("click", function () {
-    var r = runs[cur], c = r.cfg.wells[selWell];
-    if (c.ok) { c.ok = false; render(); return; }
-    c.ok = true;
-    var o = r.order, i = o.indexOf(selWell);
-    for (var dd = 1; dd < o.length; dd++) { var w = o[(i + dd) % o.length], cw = r.cfg.wells[w]; if (cw.role !== "off" && !cw.ok) { selWell = w; break; } }
-    render();
-  });
   $("wPrecip").addEventListener("change", function (e) { runs[cur].cfg.wells[selWell].precip = e.target.checked; render(); });
 
   function copyAcross(byRow) {
