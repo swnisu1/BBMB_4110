@@ -23,3 +23,21 @@ A running list of changes to make before the next offering. Each note records wh
   - Allow time in the schedule for the pilot run.
   - The Urea Unfolding Ratio Fitting app already accepts any set of concentrations, so it should need no change.
 - **Status:** Not changed yet.
+
+## 3. New experiment: effect of Mg²⁺ (EDTA dialysis, then activity, metal replacement and stability)
+
+- **Note:** Studying how Mg²⁺ affects stability may require dialysis against EDTA. With metal-free (apo) enzyme we can then measure activity, metal replacement and stability.
+- **Applies to:** a new experiment. None of the current protocols removes the metal. Mg²⁺ appears in:
+  - the standard assay buffer (50 mM MOPS, 2 mM MgCl₂, pH 7.0), used in E01, E13 and E15, and in E16's pH 8 buffer;
+  - E11, where PDB 4RF2 has Mg²⁺ bound, so students can see where it sits relative to their mutation.
+- **Possible outline:**
+  - **Apo enzyme:** dialyze against buffer with EDTA, then against metal-free buffer to remove the EDTA. Keep some enzyme in Mg²⁺ buffer as the holo control.
+  - **Activity:** compare apo with holo in the standard ketone-reduction assay (as in E05). The assay buffer itself must be metal-free for the apo samples.
+  - **Metal replacement:** add back Mg²⁺ and other divalent metals (e.g. Mn²⁺, Ca²⁺, Zn²⁺) and measure how much activity returns.
+  - **Stability:** compare apo with holo, and with each added-back metal. The existing assays would work: T50 (E03), heat inactivation half-life (E04) or urea unfolding (E02).
+- **To decide:**
+  - EDTA concentration, dialysis time and number of buffer changes.
+  - Whether to use metal-free plasticware and Chelex-treated buffers.
+  - Whether Mg²⁺ is removable at all without unfolding the protein.
+  - Whether WT and mutant are both done, so students can ask whether the mutation changes metal dependence.
+- **Status:** Idea only. No protocol written yet.
