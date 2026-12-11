@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: control column (spectra, samples, usable range, export); right: raw spectra, HT, MRE overlay, helix table. */
+/* Layout: control column (spectra, samples, export); right: raw spectra, MRE overlay, helix table. All data trimmed to 200-260 nm. */
 :root {
   --bg: #f3f5f8; --panel: #ffffff; --fg: #1b2330; --muted: #5d6b7e; --line: #d9dfe8;
   --accent: #3347c9; --accent-soft: #e6e9fb; --pin: #c8640a; --ref: #8693a5; --grid: #e6eaf0; --warn: #a14a00; --warn-bg: #fdf0e3;
@@ -151,7 +151,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
     <label class="drop" id="dropProt" for="protIn">Protein spectra<span>Drop or choose one file per protein (WT, mutant…)</span></label>
     <input type="file" id="protIn" accept=".csv,.txt,.tsv,.dat" multiple hidden>
     <div class="btns"><button class="btn" id="exampleBtn">Load example</button><button class="btn" id="clearBtn">Clear all</button></div>
-    <p class="hint">Text or CSV exports from the CD instrument work as saved: a column of wavelengths (nm), a column of CD (mdeg) and, if the instrument writes it, a column of HT voltage (V). Header lines are skipped.</p>
+    <p class="hint">Text or CSV exports from the CD instrument work as saved: a column of wavelengths (nm) and a column of CD (mdeg). Any further columns (such as HT voltage) are ignored, and only 200–260 nm is used. Header lines are skipped.</p>
     <p class="hint" id="status" role="status" aria-live="polite"></p>
   </section>
   <section class="panel">
@@ -162,15 +162,9 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
     <p class="hint">For each protein enter its subunit concentration in the cuvette, its number of residues (including the His tag) and its molecular weight (needed for mg/mL). Our WT construct: 272 residues, 28,900 Da. About 4 µM subunit worked well for the TAs. A 1 mm cuvette is 0.1 cm.</p>
   </section>
   <section class="panel">
-    <h2><span class="step">3</span> Usable range</h2>
-    <div class="field"><label for="htMax">Highest acceptable HT (V)</label><input type="number" id="htMax" value="600" step="any"></div>
-    <div class="field"><label for="wlMin">Shortest wavelength used (nm)</label><input type="number" id="wlMin" value="190" step="any"></div>
-    <p class="hint">Below some wavelength the buffer and protein absorb so much light that the detector voltage (HT) climbs and the CD signal becomes noise. Points are used only where HT stays below the limit for both the protein and the buffer, and only above the shortest wavelength you set. Check your instrument's HT limit (often 600–700 V).</p>
-  </section>
-  <section class="panel">
-    <h2><span class="step">4</span> Save results</h2>
+    <h2><span class="step">3</span> Save results</h2>
     <div class="btns"><button class="btn" id="csvBtn" disabled>Processed spectra (CSV)</button><button class="btn" id="bestBtn" disabled>BeStSel file</button><button class="btn" id="resBtn" disabled>Results (CSV)</button></div>
-    <p class="hint">The results file has the inputs, the single-wavelength helix estimates and the SP175 fractions with their typical errors. The BeStSel file has two columns, wavelength (nm) and Δε (M⁻¹ cm⁻¹ per residue), over the usable range up to 250 nm, one file per protein. At bestsel.elte.hu choose “Single spectrum”, paste or upload the file and set the units to Δε. BeStSel needs data down to at least 200 nm; 190 nm or lower gives a more reliable sheet estimate.</p>
+    <p class="hint">The results file has the inputs, the single-wavelength helix estimates and the SP175 fractions with their typical errors. The BeStSel file has two columns, wavelength (nm) and Δε (M⁻¹ cm⁻¹ per residue), from 200 to 250 nm, one file per protein. At bestsel.elte.hu choose “Single spectrum”, paste or upload the file and set the units to Δε.</p>
   </section>
 </aside>
 
@@ -184,17 +178,11 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
     <div class="legend" id="legRaw"></div>
   </section>
 
-  <section class="panel plot" id="htPanel" hidden>
-    <div class="plothead"><h3>Detector voltage (HT)</h3></div>
-    <svg id="plotHT" viewBox="0 0 640 200" role="img" aria-label="HT voltage against wavelength"></svg>
-    <div class="legend" id="legHT"></div>
-  </section>
-
   <section class="panel plot" id="mrePanel" hidden>
     <div class="plothead"><h3>Buffer subtracted, mean residue ellipticity</h3></div>
     <svg id="plotMRE" viewBox="0 0 640 320" role="img" aria-label="Mean residue ellipticity against wavelength"></svg>
     <div class="legend" id="legMRE"></div>
-    <p class="hint">Grey: outside the usable range. An α-helix gives minima near 208 and 222 nm and a maximum near 192 nm; β-sheet gives a single minimum near 215–218 nm; a disordered chain gives a minimum near 198 nm.</p>
+    <p class="hint">An α-helix gives minima near 208 and 222 nm; β-sheet gives a single minimum near 215–218 nm; a disordered chain gives strong negative signal toward 200 nm.</p>
   </section>
 
   <section class="panel plot" id="diffPanel" hidden>
@@ -207,7 +195,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
   <section class="panel" id="ssPanel" hidden>
     <div class="plothead"><h3>Secondary structure (SP175 reference set)</h3></div>
     <div class="tablewrap" id="ssTbl"></div>
-    <p class="hint">Fractions estimated from the whole spectrum (240 nm down to the usable limit) by ridge regression on the SP175 reference set: 71 proteins of known structure whose CD spectra were measured carefully (Lees et al. 2006). The ± values are the typical error of the method for that wavelength range, found by predicting each reference protein from the other 70. Turn estimates are the least reliable: they vary little between proteins and correlate poorly with the spectrum. A concentration error scales the whole spectrum and changes every fraction, so measure the concentration carefully. For comparison, the BeStSel server (button in step 4) uses a different reference set and method.</p>
+    <p class="hint">Fractions estimated from the whole spectrum (240 to 200 nm) by ridge regression on the SP175 reference set: 71 proteins of known structure whose CD spectra were measured carefully (Lees et al. 2006). The ± values are the typical error of the method for that wavelength range, found by predicting each reference protein from the other 70. Turn estimates are the least reliable: they vary little between proteins and correlate poorly with the spectrum. A concentration error scales the whole spectrum and changes every fraction, so measure the concentration carefully. For comparison, the BeStSel server (button in step 3) uses a different reference set and method.</p>
   </section>
 
   <section class="panel" id="resPanel" hidden>
@@ -271,7 +259,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
     MODELS[lo] = { R: R, cv: se.map(function (v) { return Math.sqrt(v / all.length); }), lo: lo };
     return MODELS[lo];
   }
-  var buffer = null, samples = [];   // spectrum: { name, wl[], cd[], ht[] (or null) }
+  var buffer = null, samples = [];   // spectrum: { name, wl[], cd[] }, 200-260 nm
   var M = { l: 70, r: 14, t: 12, b: 40 };
 
   function sig(x, n) { if (!isFinite(x)) return "—"; n = n || 3; var a = Math.abs(x); if (a !== 0 && (a >= 1e5 || a < 1e-3)) return x.toExponential(n - 1); return String(+x.toPrecision(n)); }
@@ -280,6 +268,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
 
   // ---------- reading instrument exports ----------
   // Finds the longest run of lines whose first number looks like a wavelength (150–400 nm) and that have at least two numbers.
+  var WL_LO = 200, WL_HI = 260;   // fixed analysis range (nm)
   function parseSpectrum(text, name) {
     var lines = text.replace(/\r/g, "").split("\n"), best = [], run = [];
     function nums(line) {
@@ -296,8 +285,9 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
     if (run.length > best.length) best = run;
     if (best.length < 5) return null;
     best.sort(function (a, b) { return a[0] - b[0]; });
-    var hasHT = best.every(function (r) { return r.length >= 3; });
-    return { name: name, wl: best.map(function (r) { return r[0]; }), cd: best.map(function (r) { return r[1]; }), ht: hasHT ? best.map(function (r) { return r[2]; }) : null };
+    best = best.filter(function (r) { return r[0] >= WL_LO - 1e-9 && r[0] <= WL_HI + 1e-9; });
+    if (best.length < 5) return null;
+    return { name: name, wl: best.map(function (r) { return r[0]; }), cd: best.map(function (r) { return r[1]; }) };
   }
   function interp(wl, y, x) {
     if (!y || x < wl[0] - 1e-9 || x > wl[wl.length - 1] + 1e-9) return NaN;
@@ -312,7 +302,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
         if (!sp) { status("No spectrum found in " + f.name + ". Expected rows of wavelength and CD values.", true); return; }
         if (isBuffer) { buffer = sp; $("bufName").textContent = f.name; }
         else samples.push({ sp: sp, label: sp.name, conc: NaN, nres: 272, mw: 28900 });
-        status("Loaded " + f.name + " (" + sp.wl.length + " points, " + sig(sp.wl[0], 4) + "–" + sig(sp.wl[sp.wl.length - 1], 4) + " nm" + (sp.ht ? ", with HT" : ", no HT column") + ").");
+        status("Loaded " + f.name + " (" + sp.wl.length + " points, " + sig(sp.wl[0], 4) + "–" + sig(sp.wl[sp.wl.length - 1], 4) + " nm used).");
         buildSamples(); render();
       };
       r.readAsText(f);
@@ -334,24 +324,17 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
 
   // ---------- calculations ----------
   function analyse() {
-    var l = +$("pathCm").value, unit = $("cUnit").value, htMax = +$("htMax").value, wlMin = +$("wlMin").value;
+    var l = +$("pathCm").value, unit = $("cUnit").value;
     return samples.map(function (s, i) {
       var sp = s.sp, C = unit === "mgml" ? s.conc / s.mw : s.conc * 1e-6, nb = s.nres;   // C in mol/L of subunits; nb = residues per subunit (as in the E8 protocol)
       var corr = sp.wl.map(function (x, k) { return sp.cd[k] - (buffer ? interp(buffer.wl, buffer.cd, x) : 0); });
       var mre = corr.map(function (v) { return C > 0 && l > 0 && nb > 0 ? v / (10 * l * C * nb) : NaN; });   // deg cm2 dmol-1 per residue
-      // usable range: from the long-wavelength end down to the first point where the protein or buffer HT exceeds the limit
-      var lo = Infinity, htBad = NaN;
-      for (var k = sp.wl.length - 1; k >= 0; k--) {
-        var x = sp.wl[k], h1 = sp.ht ? sp.ht[k] : NaN, h2 = buffer && buffer.ht ? interp(buffer.wl, buffer.ht, x) : NaN;
-        if ((isFinite(h1) && h1 > htMax) || (isFinite(h2) && h2 > htMax)) { htBad = x; break; }
-        if (x < wlMin - 1e-9) break;
-        lo = x;
-      }
+      var lo = sp.wl.length ? sp.wl[0] : Infinity;   // data are already trimmed to 200-260 nm
       var ok = sp.wl.map(function (x) { return x >= lo - 1e-9; });
       var at = function (w) { return ok.some(function (o, k) { return o && Math.abs(sp.wl[k] - w) < 1.01; }) ? interp(sp.wl, mre, w) : NaN; };
       var m222 = at(222), m208 = at(208);
       var imin = -1; mre.forEach(function (v, k) { if (ok[k] && sp.wl[k] >= 200 && sp.wl[k] <= 240 && (imin < 0 || v < mre[imin])) imin = k; });
-      // secondary structure from the SP175 reference set: delta-epsilon on a 1 nm grid from 240 nm down to the usable limit
+      // secondary structure from the SP175 reference set: delta-epsilon on a 1 nm grid from 240 nm down to 200 nm
       var ss = null, ssWhy = "";
       var top = Math.max.apply(null, sp.wl.filter(function (x, k) { return ok[k]; })), lo2 = Math.max(175, Math.ceil(lo - 1e-9));
       if (!(C > 0)) ssWhy = "needs the concentration";
@@ -363,7 +346,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
         if (de.every(isFinite)) ss = { f: predict(Md.R, de), cv: Md.cv, lo: lo2 };
         else ssWhy = "gaps in the spectrum";
       }
-      return { s: s, i: i, C: C, corr: corr, mre: mre, ok: ok, lo: lo, htBad: htBad, m222: m222, m208: m208, ss: ss, ssWhy: ssWhy,
+      return { s: s, i: i, C: C, corr: corr, mre: mre, ok: ok, lo: lo, m222: m222, m208: m208, ss: ss, ssWhy: ssWhy,
         fChen: (m222 + 2340) / -30300, fGF: (-m208 - 4000) / (33000 - 4000), ratio: m222 / m208, wlMin: imin >= 0 ? sp.wl[imin] : NaN };
     });
   }
@@ -391,7 +374,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
   var lastA = [];
   function render() {
     var has = samples.length > 0;
-    ["rawPanel", "htPanel", "mrePanel", "diffPanel", "ssPanel", "resPanel", "eqPanel"].forEach(function (id) { $(id).hidden = !has && !(id === "rawPanel" && buffer); });
+    ["rawPanel", "mrePanel", "diffPanel", "ssPanel", "resPanel", "eqPanel"].forEach(function (id) { $(id).hidden = !has && !(id === "rawPanel" && buffer); });
     $("csvBtn").disabled = $("bestBtn").disabled = $("resBtn").disabled = true;
     var msgs = [];
     if (!has && !buffer) { $("msgs").innerHTML = '<p class="msg">Load the buffer spectrum and at least one protein spectrum in step 1, or try <b>Load example</b>.</p>'; $("cards").innerHTML = ""; return; }
@@ -407,18 +390,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
     if (!buffer) msgs.push(["warn", "No buffer spectrum loaded, so nothing is subtracted. Measure the buffer in the same cuvette with the same settings."]);
 
     var A = analyse(); lastA = A;
-    var htMax = +$("htMax").value;
 
-    // HT
-    var hts = all.filter(function (s) { return s.ht; });
-    $("htPanel").hidden = !hts.length;
-    if (hts.length) {
-      var fh = frame(640, 200, xr, range([].concat.apply([htMax], hts.map(function (s) { return s.ht; }))), "wavelength (nm)", "HT (V)"), sH = fh.svg, legH = [];
-      sH += '<line x1="' + M.l + '" x2="' + (640 - M.r) + '" y1="' + fh.sy(htMax) + '" y2="' + fh.sy(htMax) + '" stroke="var(--warn)" stroke-dasharray="4 3"/><text x="' + (640 - M.r - 4) + '" y="' + (fh.sy(htMax) - 4) + '" text-anchor="end" style="fill:var(--warn)">limit ' + sig(htMax, 4) + ' V</text>';
-      if (buffer && buffer.ht) { sH += line(fh, buffer.wl, buffer.ht, "var(--ref)", "5 4", 1.6); legH.push('<span><i class="ln" style="border-color:var(--ref);border-top-style:dashed"></i>buffer</span>'); }
-      samples.forEach(function (s, i) { if (s.sp.ht) { sH += line(fh, s.sp.wl, s.sp.ht, COLORS[i % 6], null, 1.6); legH.push('<span><i class="ln" style="border-color:' + COLORS[i % 6] + '"></i>' + esc(s.label) + '</span>'); } });
-      $("plotHT").innerHTML = sH; $("legHT").innerHTML = legH.join("");
-    }
 
     // MRE
     var ready = A.filter(function (a) { return a.C > 0; });
@@ -452,7 +424,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
 
     // results
     var pc = function (f) { return isFinite(f) ? Math.round(100 * f) + "%" : "—"; };
-    $("resTbl").innerHTML = '<table class="data"><thead><tr><th>Protein</th><th>usable from (nm)</th><th>[θ]<sub>208</sub></th><th>[θ]<sub>222</sub></th><th>[θ]<sub>222</sub>/[θ]<sub>208</sub></th><th>minimum (nm)</th><th>helix, from 222 (Chen)</th><th>helix, from 208 (Greenfield–Fasman)</th></tr></thead><tbody>' +
+    $("resTbl").innerHTML = '<table class="data"><thead><tr><th>Protein</th><th>data from (nm)</th><th>[θ]<sub>208</sub></th><th>[θ]<sub>222</sub></th><th>[θ]<sub>222</sub>/[θ]<sub>208</sub></th><th>minimum (nm)</th><th>helix, from 222 (Chen)</th><th>helix, from 208 (Greenfield–Fasman)</th></tr></thead><tbody>' +
       A.map(function (a) { return '<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:' + COLORS[a.i % 6] + '"></i>' + esc(a.s.label) + '</td><td>' + sig(a.lo, 4) + '</td><td>' + (a.C > 0 ? sig(a.m208, 3) : "—") + '</td><td>' + (a.C > 0 ? sig(a.m222, 3) : "—") + '</td><td>' + sig(a.ratio, 3) + '</td><td>' + sig(a.wlMin, 4) + '</td><td>' + (a.C > 0 ? pc(a.fChen) : "—") + '</td><td>' + (a.C > 0 ? pc(a.fGF) : "—") + '</td></tr>'; }).join("") + '</tbody></table>';
     $("ssTbl").innerHTML = '<table class="data"><thead><tr><th>Protein</th><th>range (nm)</th>' + SS.map(function (n) { return '<th>' + n + '</th>'; }).join("") + '</tr></thead><tbody>' +
       A.map(function (a) { var dot = '<i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:' + COLORS[a.i % 6] + '"></i>';
@@ -465,7 +437,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
 
     // messages
     A.forEach(function (a) {
-      if (isFinite(a.htBad)) msgs.push(["", "<b>" + esc(a.s.label) + ":</b> HT goes above " + sig(htMax, 4) + " V at " + sig(a.htBad, 4) + " nm, so only " + sig(a.lo, 4) + " nm and up is used." + (a.lo > 200 ? " BeStSel needs data to at least 200 nm: use a shorter path, less protein, or a buffer that absorbs less (avoid chloride and imidazole; phosphate or borate are better)." : "")]);
+      if (a.lo > WL_LO + 0.5) msgs.push(["warn", "<b>" + esc(a.s.label) + ":</b> the spectrum starts at " + sig(a.lo, 4) + " nm. Collect down to 200 nm; the secondary-structure fit and BeStSel need it."]);
       if (a.C > 0 && [a.fChen, a.fGF].some(function (f) { return isFinite(f) && (f < -0.05 || f > 1.05); })) msgs.push(["warn", "<b>" + esc(a.s.label) + ":</b> a single-wavelength helix estimate is outside 0–100%. Either the concentration, path length or residue number is wrong, or the protein is not mostly helix: these formulas fail for sheet-rich proteins, so use the full-spectrum estimate above."]);
       if (a.C > 0 && isFinite(a.fChen) && isFinite(a.fGF) && Math.abs(a.fChen - a.fGF) > 0.15) msgs.push(["", "<b>" + esc(a.s.label) + ":</b> the 222 nm and 208 nm estimates differ by " + Math.round(100 * Math.abs(a.fChen - a.fGF)) + " points. β-sheet and disordered regions also contribute at these wavelengths, so single-wavelength estimates disagree for proteins that are not mostly helix."]);
       if (!isFinite(a.m208) && a.C > 0) msgs.push(["warn", "<b>" + esc(a.s.label) + ":</b> 208 nm is outside the usable range."]);
@@ -479,7 +451,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
       "Δε (per residue) = [θ] / 3298    (M⁻¹ cm⁻¹)\n" +
       "Helix (Chen et al. 1974):          fH = ([θ]222 + 2340) / −30300\n" +
       "Helix (Greenfield & Fasman 1969):  fH = (−[θ]208 − 4000) / (33000 − 4000)\n" +
-      "Secondary structure: f = f̄ + W (Δε − Δε̄), ridge regression (λ = 3) on SP175, Δε at 1 nm from 240 nm to the usable limit;\n" +
+      "Secondary structure: f = f̄ + W (Δε − Δε̄), ridge regression (λ = 3) on SP175, Δε at 1 nm from 240 to 200 nm;\n" +
       "   negative fractions set to 0, then the four fractions scaled to sum to 1.";
     $("csvBtn").disabled = !ready.length; $("bestBtn").disabled = !ready.length; $("resBtn").disabled = !ready.length;
   }
@@ -488,8 +460,8 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
   function download(name, text) { var url = URL.createObjectURL(new Blob([text], { type: "text/plain" })); var a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 2000); }
   function safe(s) { return String(s).replace(/[^A-Za-z0-9_.-]+/g, "_"); }
   $("csvBtn").addEventListener("click", function () {
-    var rows = [["protein", "wavelength_nm", "CD_protein_mdeg", "CD_buffer_mdeg", "CD_corrected_mdeg", "MRE_deg_cm2_dmol", "delta_epsilon", "HT_V", "usable"]];
-    lastA.forEach(function (a) { if (!(a.C > 0)) return; var sp = a.s.sp; sp.wl.forEach(function (x, k) { rows.push([a.s.label, x, sp.cd[k], buffer ? interp(buffer.wl, buffer.cd, x) : "", a.corr[k], a.mre[k], a.mre[k] / 3298, sp.ht ? sp.ht[k] : "", a.ok[k] ? "yes" : "no"]); }); });
+    var rows = [["protein", "wavelength_nm", "CD_protein_mdeg", "CD_buffer_mdeg", "CD_corrected_mdeg", "MRE_deg_cm2_dmol", "delta_epsilon", "usable"]];
+    lastA.forEach(function (a) { if (!(a.C > 0)) return; var sp = a.s.sp; sp.wl.forEach(function (x, k) { rows.push([a.s.label, x, sp.cd[k], buffer ? interp(buffer.wl, buffer.cd, x) : "", a.corr[k], a.mre[k], a.mre[k] / 3298, a.ok[k] ? "yes" : "no"]); }); });
     download("cd_processed_spectra.csv", rows.map(function (r) { return r.map(function (v) { return /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v; }).join(","); }).join("\n"));
   });
   $("resBtn").addEventListener("click", function () {
@@ -509,10 +481,9 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
   function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function gauss(r) { var u = 0; while (u === 0) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); }
   function example() {
-    var rnd = mulberry(7), wl = []; for (var x = 260; x >= 185; x -= 1) wl.push(x); wl.reverse();
-    var htOf = function (x, extra) { return 230 + extra + 520 * Math.exp(-(x - 185) / 6.5); };
+    var rnd = mulberry(7), wl = []; for (var x = 260; x >= 200; x -= 1) wl.push(x); wl.reverse();
     var bufCd = wl.map(function (x) { return 0.4 + 0.02 * (260 - x) / 75 + 0.15 * gauss(rnd) * (1 + 3 * Math.exp(-(x - 185) / 6)); });
-    buffer = { name: "buffer (simulated)", wl: wl.slice(), cd: bufCd, ht: wl.map(function (x) { return htOf(x, 0); }) };
+    buffer = { name: "buffer (simulated)", wl: wl.slice(), cd: bufCd };
     // example proteins: SP175 reference spectra of aldolase (α/β) and concanavalin A (mostly β), as they would read at
     // 0.20 mg/mL in a 0.1 cm cell (272 residues and 28,900 Da are used only to convert to mdeg and back)
     function prot(name, col, conc) {
@@ -521,7 +492,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
         var de = x <= 240 ? SP175.A[240 - Math.round(x)][col] : SP175.A[0][col] * Math.max(0, (260 - x) / 20);
         return de * 3298 * g + bufCd[k] + 0.12 * gauss(rnd) * (1 + 3 * Math.exp(-(x - 185) / 6));
       });
-      return { sp: { name: name, wl: wl.slice(), cd: cd, ht: wl.map(function (x) { return htOf(x, 25); }) }, label: name, conc: conc, nres: 272, mw: 28900 };
+      return { sp: { name: name, wl: wl.slice(), cd: cd }, label: name, conc: conc, nres: 272, mw: 28900 };
     }
     samples = [prot("aldolase (SP175 spectrum)", 0, 0.20), prot("concanavalin A (SP175 spectrum)", 23, 0.20)];
     $("bufName").textContent = "buffer (simulated)"; $("cUnit").value = "mgml"; $("pathCm").value = 0.1;
@@ -544,7 +515,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
   });
   $("sampleList").addEventListener("click", function (e) { var b = e.target.closest("button[data-del]"); if (!b) return; samples.splice(+b.dataset.del, 1); buildSamples(); render(); });
   $("refSel").addEventListener("change", render);
-  ["pathCm", "cUnit", "htMax", "wlMin"].forEach(function (id) { $(id).addEventListener("input", render); $(id).addEventListener("change", render); });
+  ["pathCm", "cUnit"].forEach(function (id) { $(id).addEventListener("input", render); $(id).addEventListener("change", render); });
   $("exampleBtn").addEventListener("click", example);
   $("clearBtn").addEventListener("click", function () { buffer = null; samples = []; $("bufName").textContent = "Drop or choose the buffer file (same cuvette, same settings)"; status(""); buildSamples(); render(); });
   $("theme").addEventListener("change", function () { if ($("theme").value === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = $("theme").value; });
