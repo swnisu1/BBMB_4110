@@ -165,7 +165,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
   <section class="panel">
     <h2><span class="step">3</span> Save results</h2>
     <div class="btns"><button class="btn" id="csvBtn" disabled>Processed spectra (CSV)</button><button class="btn" id="bestBtn" disabled>BeStSel file</button><button class="btn" id="resBtn" disabled>Results (CSV)</button></div>
-    <p class="hint">The results file has the inputs, the single-wavelength helix estimates and the SP175 fractions with their typical errors. The BeStSel file has two columns, wavelength (nm) and Δε (M⁻¹ cm⁻¹ per residue), from 200 to 250 nm, one file per protein. At bestsel.elte.hu choose “Single spectrum”, paste or upload the file and set the units to Δε.</p>
+    <p class="hint">The results file has the inputs, [θ] at 208 and 222 nm and their ratio, the SP175 fractions with their typical errors, and any scale factor. The BeStSel file has two columns, wavelength (nm) and Δε (M⁻¹ cm⁻¹ per residue), from 200 to 250 nm, one file per protein. At bestsel.elte.hu choose “Single spectrum”, paste or upload the file and set the units to Δε.</p>
   </section>
 </aside>
 
@@ -199,11 +199,6 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
     <p class="hint">Fractions estimated from the whole spectrum (240 to 200 nm) by ridge regression on the SP175 reference set: 71 proteins of known structure whose CD spectra were measured carefully (Lees et al. 2006). The ± values are the typical error of the method for that wavelength range, found by predicting each reference protein from the other 70. Turn estimates are the least reliable: they vary little between proteins and correlate poorly with the spectrum. A concentration error scales the whole spectrum and changes every fraction, so measure the concentration carefully. For comparison, the BeStSel server (button in step 3) uses a different reference set and method.</p>
   </section>
 
-  <section class="panel" id="resPanel" hidden>
-    <div class="plothead"><h3>Helix content from single wavelengths</h3></div>
-    <div class="tablewrap" id="resTbl"></div>
-    <p class="hint">Two classic estimates of the helix fraction, f<sub>H</sub>, from one wavelength each. Chen et al. (1974): f<sub>H</sub> = ([θ]<sub>222</sub> + 2340) / −30300. Greenfield and Fasman (1969): f<sub>H</sub> = (−[θ]<sub>208</sub> − 4000) / (33000 − 4000). Both use [θ] in deg cm² dmol⁻¹ and assume the rest of the protein contributes little at that wavelength, so they are approximate. They work best for mostly helical proteins; sheet and turn content need the whole spectrum (table above). Both estimates scale directly with the concentration you entered, so a concentration error moves them; the ratio [θ]<sub>222</sub>/[θ]<sub>208</sub> does not depend on concentration.</p>
-  </section>
 
   <section class="panel" id="eqPanel" hidden>
     <div class="plothead"><h3>Calculations</h3></div>
@@ -348,7 +343,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
         if (!ss) ssWhy = "gaps in the spectrum";
       }
       return { s: s, i: i, C: C, corr: corr, mre: mre, ok: ok, lo: lo, m222: m222, m208: m208, ss: ss, ssWhy: ssWhy,
-        fChen: (m222 + 2340) / -30300, fGF: (-m208 - 4000) / (33000 - 4000), ratio: m222 / m208, wlMin: imin >= 0 ? sp.wl[imin] : NaN, k: 1, matchTo: null };
+        ratio: m222 / m208, wlMin: imin >= 0 ? sp.wl[imin] : NaN, k: 1, matchTo: null };
     });
     // "scale to match": multiply a protein by the least-squares factor that brings it onto another protein (removes a pipetting difference)
     res.forEach(function (a) {
@@ -360,7 +355,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
       var kf = sab / saa;
       a.k = kf; a.matchTo = r;
       a.corr = a.corr.map(function (v) { return kf * v; }); a.mre = a.mre.map(function (v) { return kf * v; });
-      a.m222 *= kf; a.m208 *= kf; a.fChen = (a.m222 + 2340) / -30300; a.fGF = (-a.m208 - 4000) / (33000 - 4000);
+      a.m222 *= kf; a.m208 *= kf;
       if (a.ss) a.ss = ssOf(a.s.sp.wl, a.mre, a.ss.lo);
     });
     return res;
@@ -394,7 +389,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
   }
   function render() {
     var has = samples.length > 0;
-    ["rawPanel", "mrePanel", "diffPanel", "ssPanel", "resPanel", "eqPanel"].forEach(function (id) { $(id).hidden = !has && !(id === "rawPanel" && buffer); });
+    ["rawPanel", "mrePanel", "diffPanel", "ssPanel", "eqPanel"].forEach(function (id) { $(id).hidden = !has && !(id === "rawPanel" && buffer); });
     $("csvBtn").disabled = $("bestBtn").disabled = $("resBtn").disabled = true;
     var msgs = [];
     if (!has && !buffer) { $("msgs").innerHTML = '<p class="msg">Load the buffer spectrum and at least one protein spectrum in step 1, or try <b>Load example</b>.</p>'; $("cards").innerHTML = ""; return; }
@@ -450,14 +445,12 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
 
     // results
     var pc = function (f) { return isFinite(f) ? Math.round(100 * f) + "%" : "—"; };
-    $("resTbl").innerHTML = '<table class="data"><thead><tr><th>Protein</th><th>data from (nm)</th><th>[θ]<sub>208</sub></th><th>[θ]<sub>222</sub></th><th>[θ]<sub>222</sub>/[θ]<sub>208</sub></th><th>minimum (nm)</th><th>helix, from 222 (Chen)</th><th>helix, from 208 (Greenfield–Fasman)</th></tr></thead><tbody>' +
-      A.map(function (a) { return '<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:' + COLORS[a.i % 6] + '"></i>' + esc(a.s.label) + '</td><td>' + sig(a.lo, 4) + '</td><td>' + (a.C > 0 ? sig(a.m208, 3) : "—") + '</td><td>' + (a.C > 0 ? sig(a.m222, 3) : "—") + '</td><td>' + sig(a.ratio, 3) + '</td><td>' + sig(a.wlMin, 4) + '</td><td>' + (a.C > 0 ? pc(a.fChen) : "—") + '</td><td>' + (a.C > 0 ? pc(a.fGF) : "—") + '</td></tr>'; }).join("") + '</tbody></table>';
-    $("ssTbl").innerHTML = '<table class="data"><thead><tr><th>Protein</th><th>range (nm)</th>' + SS.map(function (n) { return '<th>' + n + '</th>'; }).join("") + '</tr></thead><tbody>' +
+    $("ssTbl").innerHTML = '<table class="data"><thead><tr><th>Protein</th><th>range (nm)</th>' + SS.map(function (n) { return '<th>' + n + '</th>'; }).join("") + '<th>[θ]<sub>222</sub>/[θ]<sub>208</sub></th></tr></thead><tbody>' +
       A.map(function (a) { var dot = '<i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:' + COLORS[a.i % 6] + '"></i>';
-        return '<tr><td>' + dot + esc(a.s.label) + '</td>' + (a.ss ? '<td>' + a.ss.lo + '–240</td>' + a.ss.f.map(function (v, k) { return '<td>' + Math.round(100 * v) + '% <span style="color:var(--muted)">± ' + Math.round(100 * a.ss.cv[k]) + '</span></td>'; }).join("") : '<td colspan="5" class="l" style="color:var(--muted)">not calculated: ' + esc(a.ssWhy) + '</td>') + '</tr>'; }).join("") + '</tbody></table>';
+        return '<tr><td>' + dot + esc(a.s.label) + '</td>' + (a.ss ? '<td>' + a.ss.lo + '–240</td>' + a.ss.f.map(function (v, k) { return '<td>' + Math.round(100 * v) + '% <span style="color:var(--muted)">± ' + Math.round(100 * a.ss.cv[k]) + '</span></td>'; }).join("") : '<td colspan="5" class="l" style="color:var(--muted)">not calculated: ' + esc(a.ssWhy) + '</td>') + '<td>' + sig(a.ratio, 3) + '</td></tr>'; }).join("") + '</tbody></table>';
     $("cards").innerHTML = ready.map(function (a) {
       return a.ss ? '<div class="card"><div class="k">' + esc(a.s.label) + '</div><div class="v">' + Math.round(100 * a.ss.f[0]) + '% helix</div><div class="s">' + Math.round(100 * a.ss.f[1]) + '% sheet · ' + Math.round(100 * a.ss.f[2]) + '% turn · ' + Math.round(100 * a.ss.f[3]) + '% disorder</div></div>'
-        : '<div class="card"><div class="k">' + esc(a.s.label) + ' · helix (single wavelength)</div><div class="v">' + pc(a.fChen) + ' / ' + pc(a.fGF) + '</div><div class="s">from 222 / from 208 nm</div></div>';
+        : '<div class="card"><div class="k">' + esc(a.s.label) + '</div><div class="v">—</div><div class="s">' + esc(a.ssWhy) + '</div></div>';
     }).join("");
 
 
@@ -465,8 +458,6 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
     A.forEach(function (a) {
       if (a.matchTo && Math.abs(a.k - 1) > 0.15) msgs.push(["warn", "<b>" + esc(a.s.label) + ":</b> it had to be scaled by " + a.k.toFixed(2) + " to match " + esc(a.matchTo.s.label) + ", more than pipetting error usually explains. Check both concentrations, and look for precipitate or protein lost on the cuvette walls."]);
       if (a.lo > WL_LO + 0.5) msgs.push(["warn", "<b>" + esc(a.s.label) + ":</b> the spectrum starts at " + sig(a.lo, 4) + " nm. Collect down to 200 nm; the secondary-structure fit and BeStSel need it."]);
-      if (a.C > 0 && [a.fChen, a.fGF].some(function (f) { return isFinite(f) && (f < -0.05 || f > 1.05); })) msgs.push(["warn", "<b>" + esc(a.s.label) + ":</b> a single-wavelength helix estimate is outside 0–100%. Either the concentration, path length or residue number is wrong, or the protein is not mostly helix: these formulas fail for sheet-rich proteins, so use the full-spectrum estimate above."]);
-      if (a.C > 0 && isFinite(a.fChen) && isFinite(a.fGF) && Math.abs(a.fChen - a.fGF) > 0.15) msgs.push(["", "<b>" + esc(a.s.label) + ":</b> the 222 nm and 208 nm estimates differ by " + Math.round(100 * Math.abs(a.fChen - a.fGF)) + " points. β-sheet and disordered regions also contribute at these wavelengths, so single-wavelength estimates disagree for proteins that are not mostly helix."]);
       if (!isFinite(a.m208) && a.C > 0) msgs.push(["warn", "<b>" + esc(a.s.label) + ":</b> 208 nm is outside the usable range."]);
     });
     if (buffer && samples.some(function (s) { return s.sp.wl[0] < buffer.wl[0] - 0.5 || s.sp.wl[s.sp.wl.length - 1] > buffer.wl[buffer.wl.length - 1] + 0.5; })) msgs.push(["warn", "The buffer spectrum does not cover the whole wavelength range of every protein spectrum; outside its range nothing can be subtracted."]);
@@ -476,8 +467,6 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
       "Mean residue ellipticity:   [θ] = θ / (10 · l · C · N)    (deg cm² dmol⁻¹)\n" +
       "   l = path length (cm), C = protein concentration (mol/L; mg/mL ÷ MW), N = number of residues\n" +
       "Δε (per residue) = [θ] / 3298    (M⁻¹ cm⁻¹)\n" +
-      "Helix (Chen et al. 1974):          fH = ([θ]222 + 2340) / −30300\n" +
-      "Helix (Greenfield & Fasman 1969):  fH = (−[θ]208 − 4000) / (33000 − 4000)\n" +
       "Secondary structure: f = f̄ + W (Δε − Δε̄), ridge regression (λ = 3) on SP175, Δε at 1 nm from 240 to 200 nm;\n" +
       "   negative fractions set to 0, then the four fractions scaled to sum to 1.";
     $("csvBtn").disabled = !ready.length; $("bestBtn").disabled = !ready.length; $("resBtn").disabled = !ready.length;
@@ -492,8 +481,8 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
     download("cd_processed_spectra.csv", rows.map(function (r) { return r.map(function (v) { return /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v; }).join(","); }).join("\n"));
   });
   $("resBtn").addEventListener("click", function () {
-    var rows = [["protein", "concentration", "conc_units", "path_cm", "residues", "MW", "usable_from_nm", "MRE_208", "MRE_222", "ratio_222_208", "helix_Chen222", "helix_GF208", "SP175_range", "helix", "sheet", "turn", "disorder", "cv_helix", "cv_sheet", "cv_turn", "cv_disorder", "scaled_to", "scale_factor"]];
-    lastA.forEach(function (a) { var s = a.s, ss = a.ss; rows.push([s.label, s.conc, $("cUnit").value === "mgml" ? "mg/mL" : "uM", $("pathCm").value, s.nres, s.mw, a.lo, a.m208, a.m222, a.ratio, a.fChen, a.fGF, ss ? ss.lo + "-240" : a.ssWhy].concat(ss ? ss.f.concat(ss.cv) : ["", "", "", "", "", "", "", ""]).concat([a.matchTo ? a.matchTo.s.label : "", a.k])); });
+    var rows = [["protein", "concentration", "conc_units", "path_cm", "residues", "MW", "usable_from_nm", "MRE_208", "MRE_222", "ratio_222_208", "SP175_range", "helix", "sheet", "turn", "disorder", "cv_helix", "cv_sheet", "cv_turn", "cv_disorder", "scaled_to", "scale_factor"]];
+    lastA.forEach(function (a) { var s = a.s, ss = a.ss; rows.push([s.label, s.conc, $("cUnit").value === "mgml" ? "mg/mL" : "uM", $("pathCm").value, s.nres, s.mw, a.lo, a.m208, a.m222, a.ratio, ss ? ss.lo + "-240" : a.ssWhy].concat(ss ? ss.f.concat(ss.cv) : ["", "", "", "", "", "", "", ""]).concat([a.matchTo ? a.matchTo.s.label : "", a.k])); });
     download("cd_results.csv", rows.map(function (r) { return r.map(function (v) { return /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v; }).join(","); }).join("\n"));
   });
   $("bestBtn").addEventListener("click", function () {
