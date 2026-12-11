@@ -186,10 +186,12 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
   </section>
 
   <section class="panel plot" id="diffPanel" hidden>
-    <div class="plothead"><h3>Difference spectrum</h3><div class="toggles"><label for="refSel" style="font-size:12.5px;color:var(--muted)">subtract</label><select id="refSel" style="width:auto"></select></div></div>
+    <div class="plothead"><h3>Difference spectrum</h3><div class="toggles"><label style="font-size:12.5px;color:var(--muted);display:inline-flex;align-items:center;gap:5px;margin-right:10px"><input type="checkbox" id="scaleChk" style="width:auto;margin:0">scale to match</label><label for="refSel" style="font-size:12.5px;color:var(--muted)">subtract</label><select id="refSel" style="width:auto"></select></div></div>
     <svg id="plotDiff" viewBox="0 0 640 240" role="img" aria-label="Difference between mean residue ellipticity spectra"></svg>
     <div class="legend" id="legDiff"></div>
     <p class="hint">Each protein minus the one chosen above, over the range usable for both. Judge a difference against the variation between repeat cell fills and against your concentration uncertainty: a 5% concentration error alone gives a difference of 5% of the whole spectrum, with the same shape as the spectrum.</p>
+    <p class="hint"><b>Scale to match</b> multiplies each protein by the factor that makes it closest to the chosen protein (least squares, 200–260 nm). This removes a concentration (pipetting) difference between the two samples, so what is left is a real difference in shape. A factor between about 0.85 and 1.15 is ordinary pipetting error. Report the factor. A factor far from 1 means the concentrations were measured wrongly or some protein was lost (for example, it precipitated). Scaling does not fix the absolute numbers: they still depend on the concentration of the protein you matched to.</p>
+    <div class="tablewrap" id="scaleTbl"></div>
   </section>
 
   <section class="panel" id="ssPanel" hidden>
@@ -341,10 +343,8 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
       else if (!(top >= 240 - 1e-9)) ssWhy = "the usable data must reach 240 nm";
       else if (lo2 > 200) ssWhy = "the usable data must reach 200 nm or lower";
       else {
-        var Md = modelFor(lo2), de = [];
-        for (var w = 240; w >= lo2; w--) de.push(interp(sp.wl, mre, w) / 3298);
-        if (de.every(isFinite)) ss = { f: predict(Md.R, de), cv: Md.cv, lo: lo2 };
-        else ssWhy = "gaps in the spectrum";
+        ss = ssOf(sp.wl, mre, lo2);
+        if (!ss) ssWhy = "gaps in the spectrum";
       }
       return { s: s, i: i, C: C, corr: corr, mre: mre, ok: ok, lo: lo, m222: m222, m208: m208, ss: ss, ssWhy: ssWhy,
         fChen: (m222 + 2340) / -30300, fGF: (-m208 - 4000) / (33000 - 4000), ratio: m222 / m208, wlMin: imin >= 0 ? sp.wl[imin] : NaN };
@@ -371,7 +371,12 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
   function range(vals, pad) { var v = vals.filter(isFinite); if (!v.length) return [-1, 1]; var a = Math.min.apply(null, v), b = Math.max.apply(null, v); if (a === b) { a -= 1; b += 1; } var p = (b - a) * (pad || 0.06); return [a - p, b + p]; }
 
   // ---------- render ----------
-  var lastA = [];
+  var lastA = [], lastScale = {};   // lastScale[i] = { ref: label, k: factor, ss: fractions of the scaled spectrum }
+  function ssOf(wl, mre, lo2) {
+    var Md = modelFor(lo2), de = [];
+    for (var w = 240; w >= lo2; w--) de.push(interp(wl, mre, w) / 3298);
+    return de.every(isFinite) ? { f: predict(Md.R, de), cv: Md.cv, lo: lo2 } : null;
+  }
   function render() {
     var has = samples.length > 0;
     ["rawPanel", "mrePanel", "diffPanel", "ssPanel", "resPanel", "eqPanel"].forEach(function (id) { $(id).hidden = !has && !(id === "rawPanel" && buffer); });
@@ -389,7 +394,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
     if (!has) { $("msgs").innerHTML = '<p class="msg">Buffer loaded. Now load the protein spectra.</p>'; $("cards").innerHTML = ""; return; }
     if (!buffer) msgs.push(["warn", "No buffer spectrum loaded, so nothing is subtracted. Measure the buffer in the same cuvette with the same settings."]);
 
-    var A = analyse(); lastA = A;
+    var A = analyse(); lastA = A; lastScale = {};
 
 
     // MRE
@@ -410,17 +415,28 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
     var ref = ready.filter(function (a) { return String(a.i) === rs.value; })[0] || ready[0];
     $("diffPanel").hidden = ready.length < 2;
     if (ready.length >= 2 && ref) {
-      var others = ready.filter(function (a) { return a !== ref; }), dv = [], series = [];
+      var others = ready.filter(function (a) { return a !== ref; }), dv = [], series = [], doScale = $("scaleChk").checked;
       others.forEach(function (a) {
-        var xs = [], ys = [];
-        a.s.sp.wl.forEach(function (x, k) { if (!a.ok[k] || x < ref.lo - 1e-9) return; var r = interp(ref.s.sp.wl, ref.mre, x); if (!isFinite(r)) return; xs.push(x); ys.push(a.mre[k] - r); });
-        series.push({ a: a, xs: xs, ys: ys }); dv = dv.concat(ys);
+        var xs = [], av = [], rv = [];
+        a.s.sp.wl.forEach(function (x, k) { if (!a.ok[k] || x < ref.lo - 1e-9) return; var r = interp(ref.s.sp.wl, ref.mre, x); if (!isFinite(r) || !isFinite(a.mre[k])) return; xs.push(x); av.push(a.mre[k]); rv.push(r); });
+        var sab = 0, saa = 0; av.forEach(function (v, k) { sab += v * rv[k]; saa += v * v; });
+        var kf = doScale && saa > 0 ? sab / saa : 1, ys = av.map(function (v, k) { return kf * v - rv[k]; });
+        if (doScale && saa > 0) {
+          var smre = a.mre.map(function (v) { return kf * v; });
+          lastScale[a.i] = { ref: ref.s.label, k: kf, ss: a.ss ? ssOf(a.s.sp.wl, smre, a.ss.lo) : null, m222: kf * a.m222, m208: kf * a.m208 };
+        }
+        series.push({ a: a, xs: xs, ys: ys, k: kf }); dv = dv.concat(ys);
       });
       var fd = frame(640, 240, xr, range(dv.concat([0]), 0.1), "wavelength (nm)", "Δ[θ] (deg cm² dmol⁻¹)"), sD = fd.svg;
       series.forEach(function (q) { sD += line(fd, q.xs, q.ys, COLORS[q.a.i % 6], null, 2.2); });
       $("plotDiff").innerHTML = sD;
-      $("legDiff").innerHTML = series.map(function (q) { return '<span><i class="ln" style="border-color:' + COLORS[q.a.i % 6] + '"></i>' + esc(q.a.s.label) + ' − ' + esc(ref.s.label) + '</span>'; }).join("");
-    }
+      $("legDiff").innerHTML = series.map(function (q) { return '<span><i class="ln" style="border-color:' + COLORS[q.a.i % 6] + '"></i>' + esc(q.a.s.label) + (doScale ? ' × ' + q.k.toFixed(3) : '') + ' − ' + esc(ref.s.label) + '</span>'; }).join("");
+      var SSn = ["helix", "sheet", "turn", "disorder"];
+      $("scaleTbl").innerHTML = doScale ? '<table class="data"><thead><tr><th>Protein</th><th>scaled to</th><th>factor</th><th>helix</th><th>sheet</th><th>turn</th><th>disorder</th></tr></thead><tbody>' +
+        series.map(function (q) { var L = lastScale[q.a.i]; if (!L) return ""; var bad = Math.abs(L.k - 1) > 0.15;
+          return '<tr><td>' + esc(q.a.s.label) + '</td><td>' + esc(ref.s.label) + '</td><td' + (bad ? ' class="bad"' : '') + '>' + L.k.toFixed(3) + '</td>' + (L.ss ? L.ss.f.map(function (v, k) { return '<td>' + Math.round(100 * v) + '% <span style="color:var(--muted)">± ' + Math.round(100 * L.ss.cv[k]) + '</span></td>'; }).join("") : '<td colspan="4" class="l" style="color:var(--muted)">not calculated</td>') + '</tr>'; }).join("") + '</tbody></table>' : "";
+      if (doScale) series.forEach(function (q) { if (Math.abs(q.k - 1) > 0.15) msgs.push(["warn", "<b>" + esc(q.a.s.label) + ":</b> it had to be scaled by " + q.k.toFixed(2) + " to match " + esc(ref.s.label) + ", more than pipetting error usually explains. Check both concentrations, and look for precipitate or protein lost on the cuvette walls."]); });
+    } else $("scaleTbl").innerHTML = "";
 
     // results
     var pc = function (f) { return isFinite(f) ? Math.round(100 * f) + "%" : "—"; };
@@ -465,8 +481,8 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
     download("cd_processed_spectra.csv", rows.map(function (r) { return r.map(function (v) { return /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v; }).join(","); }).join("\n"));
   });
   $("resBtn").addEventListener("click", function () {
-    var rows = [["protein", "concentration", "conc_units", "path_cm", "residues", "MW", "usable_from_nm", "MRE_208", "MRE_222", "ratio_222_208", "helix_Chen222", "helix_GF208", "SP175_range", "helix", "sheet", "turn", "disorder", "cv_helix", "cv_sheet", "cv_turn", "cv_disorder"]];
-    lastA.forEach(function (a) { var s = a.s, ss = a.ss; rows.push([s.label, s.conc, $("cUnit").value === "mgml" ? "mg/mL" : "uM", $("pathCm").value, s.nres, s.mw, a.lo, a.m208, a.m222, a.ratio, a.fChen, a.fGF, ss ? ss.lo + "-240" : a.ssWhy].concat(ss ? ss.f.concat(ss.cv) : ["", "", "", "", "", "", "", ""])); });
+    var rows = [["protein", "concentration", "conc_units", "path_cm", "residues", "MW", "usable_from_nm", "MRE_208", "MRE_222", "ratio_222_208", "helix_Chen222", "helix_GF208", "SP175_range", "helix", "sheet", "turn", "disorder", "cv_helix", "cv_sheet", "cv_turn", "cv_disorder", "scaled_to", "scale_factor", "helix_scaled", "sheet_scaled", "turn_scaled", "disorder_scaled"]];
+    lastA.forEach(function (a) { var s = a.s, ss = a.ss; rows.push([s.label, s.conc, $("cUnit").value === "mgml" ? "mg/mL" : "uM", $("pathCm").value, s.nres, s.mw, a.lo, a.m208, a.m222, a.ratio, a.fChen, a.fGF, ss ? ss.lo + "-240" : a.ssWhy].concat(ss ? ss.f.concat(ss.cv) : ["", "", "", "", "", "", "", ""]).concat(lastScale[a.i] ? [lastScale[a.i].ref, lastScale[a.i].k].concat(lastScale[a.i].ss ? lastScale[a.i].ss.f : ["", "", "", ""]) : ["", "", "", "", "", ""])); });
     download("cd_results.csv", rows.map(function (r) { return r.map(function (v) { return /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v; }).join(","); }).join("\n"));
   });
   $("bestBtn").addEventListener("click", function () {
@@ -515,6 +531,7 @@ footer{font-size:12px;color:var(--muted);margin:20px 0 0}a{color:var(--accent)}
   });
   $("sampleList").addEventListener("click", function (e) { var b = e.target.closest("button[data-del]"); if (!b) return; samples.splice(+b.dataset.del, 1); buildSamples(); render(); });
   $("refSel").addEventListener("change", render);
+  $("scaleChk").addEventListener("change", render);
   ["pathCm", "cUnit"].forEach(function (id) { $(id).addEventListener("input", render); $(id).addEventListener("change", render); });
   $("exampleBtn").addEventListener("click", example);
   $("clearBtn").addEventListener("click", function () { buffer = null; samples = []; $("bufName").textContent = "Drop or choose the buffer file (same cuvette, same settings)"; status(""); buildSamples(); render(); });
